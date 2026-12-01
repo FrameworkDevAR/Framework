@@ -471,9 +471,17 @@ class Migration {
                 continue;
             }
 
-            $className = Strings::trim(Strings::substringBetween($content, "class", "implements"));
+            // The class is read from the line that declares it, as the word can also be
+            // in a comment, and one that can not be read is told, as it would never run
+            $pattern   = "/^\\s*(?:final\\s+|readonly\\s+)*class\\s+(\\w+)/m";
+            $className = Strings::getMatch($content, $pattern);
             include_once $filePath;
-            if (!class_exists($className) || !is_subclass_of($className, $interface)) {
+            if ($className === "" || !class_exists($className)) {
+                $fileName = Storage::getBaseName(Storage::getFileName($filePath));
+                print("- The class of the migration $fileName could not be read\n");
+                continue;
+            }
+            if (!is_subclass_of($className, $interface)) {
                 continue;
             }
 

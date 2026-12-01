@@ -40,10 +40,11 @@ class DataMigrationLiveTest extends LiveTestCase {
         parent::setUp();
         $this->migrateOnce();
 
-        $this->lastApplied    = $this->getPrivateStaticProperty(Migration::class, "lastApplied");
-        $this->migrationsPath = $this->getPrivateStaticProperty(Migration::class, "migrationsPath");
+        $this->lastApplied     = $this->getPrivateStaticProperty(Migration::class, "lastApplied");
+        $this->migrationsPath  = $this->getPrivateStaticProperty(Migration::class, "migrationsPath");
         $this->devEnvironments = $this->getPrivateStaticProperty(Migration::class, "devEnvironments");
         $this->query("DELETE FROM `migrations`");
+
         RanMigrations::reset();
         Storage::createDir($this->basePath());
         Migration::setPath(self::FixtureDir);
@@ -68,12 +69,13 @@ class DataMigrationLiveTest extends LiveTestCase {
 
     /**
      * Writes a Data Migration, named after the date the way a real one is
-     * @param string $name  The file name, which is what it is stored under
-     * @param string $title Optional.
-     * @param string $dir   Optional.
-     * @param string $class Optional. The class it declares, unique of itself
-     * @param bool   $hasDeploy Optional. Whether it has a step for after the deploy
+     * @param string $name       The file name, which is what it is stored under
+     * @param string $title      Optional.
+     * @param string $dir        Optional.
+     * @param string $class      Optional. The class it declares, unique of itself
+     * @param bool   $hasDeploy  Optional. Whether it has a step for after the deploy
      * @param bool   $hasMigrate Optional. Whether it has the step of the migrate
+     * @param string $comment    Optional. A comment written before the class and inside it
      * @return void
      */
     private function writeMigration(
@@ -83,6 +85,7 @@ class DataMigrationLiveTest extends LiveTestCase {
         string $class = "",
         bool $hasDeploy = false,
         bool $hasMigrate = true,
+        string $comment = "",
     ): void {
         if ($class === "") {
             $class = "M" . str_replace("-", "", Storage::getBaseName($name));
@@ -123,7 +126,9 @@ class DataMigrationLiveTest extends LiveTestCase {
         $useLines
         use Tests\\Database\\Fixture\\RanMigrations;
 
+        $comment
         class $class implements $implements {
+            $comment
             public static function getTitle(): string {
                 return "$title";
             }
@@ -276,6 +281,38 @@ class DataMigrationLiveTest extends LiveTestCase {
         Storage::writeFile($this->basePath() . "/other.php", "<?php class Other {}");
 
         $this->assertCount(1, $this->find());
+    }
+
+    public function testAClassInACommentIsNotTaken(): void {
+        // The word is read from the line that declares the class, so a comment that
+        // has it before or after the class does not hide the migration
+        $this->writeMigration(
+            "2020-01-01-000007",
+            comment: "// This class implements what the default ones take from their classes",
+        );
+
+        $this->assertSame(
+            [ "2020-01-01-000007" => "M20200101000007" ],
+            $this->find(),
+        );
+    }
+
+    public function testAClassThatCanNotBeReadIsTold(): void {
+        Storage::createDir($this->basePath());
+        Storage::writeFile(
+            $this->basePath() . "/2020-01-01-000008.php",
+            "<?php\n// Framework\\Database\\Migration\\DataMigration implements nothing\n",
+        );
+
+        ob_start();
+        $result = $this->find();
+        $output = (string)ob_get_clean();
+
+        $this->assertSame([], $result);
+        $this->assertStringContainsString(
+            "The class of the migration 2020-01-01-000008 could not be read",
+            $output,
+        );
     }
 
     public function testThereAreNoneToFind(): void {
