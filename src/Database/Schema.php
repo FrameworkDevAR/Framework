@@ -139,16 +139,24 @@ class Schema {
             ->resolve();
 
         $result    = [];
+        $seen      = [];
         $columnKey = $columnKey !== "" ? $columnKey : Strings::substringAfter($column, ".");
         foreach ($request as $row) {
             if (!isset($row[$columnKey])) {
                 continue;
             }
             $value = $row[$columnKey];
-            if (!Arrays::isEmpty($value) && !Arrays::contains($result, $value)) {
-                if (is_string($value) || is_int($value)) {
-                    $result[] = $value;
-                }
+            if (Arrays::isEmpty($value) || (!is_string($value) && !is_int($value))) {
+                continue;
+            }
+
+            // The values seen are kept as keys, as searching the result for each row takes
+            // minutes with the thousands of rows of a Campaign. The key compares like
+            // Arrays::contains, ignoring the case and the spaces around
+            $key = Strings::toLowerCase(Strings::trim($value));
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                $result[]   = $value;
             }
         }
         return $result;

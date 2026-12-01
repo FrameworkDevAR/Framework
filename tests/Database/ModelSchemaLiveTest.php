@@ -500,6 +500,17 @@ class ModelSchemaLiveTest extends LiveTestCase {
         ];
     }
 
+    public function testAColumnKeepsEachValueOnceInTheOrderFound(): void {
+        $date = Date::now();
+        TestThings::copy("A", $date, 5);
+        TestThings::copy("B", $date, 3);
+        TestThings::copy("C", $date, 5);
+        TestThings::copy("D", $date, 0);
+        TestThings::copy("E", $date, 3);
+
+        $this->assertSame([ 5, 3 ], TestThings::getCreatedUsers());
+    }
+
     public function testNoIDsWithNoRows(): void {
         $this->assertSame([], TestThings::getIDs("name", true));
     }

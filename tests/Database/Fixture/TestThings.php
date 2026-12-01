@@ -118,6 +118,14 @@ class TestThings extends TestThingSchema {
     }
 
     /**
+     * Returns the users that created the Things, each one once
+     * @return array<int|string>
+     */
+    public static function getCreatedUsers(): array {
+        return self::getEntityColumn(new TestThingQuery(), TestThingColumn::CreatedUser);
+    }
+
+    /**
      * Moves a Thing to the given position
      * @param int $testThingID
      * @param int $position
