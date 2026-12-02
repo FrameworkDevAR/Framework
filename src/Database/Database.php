@@ -41,6 +41,7 @@ class Database {
     private bool $isConnected   = false;
     private bool $isLastSuccess = false;
     private int  $lastInsertID  = 0;
+    private int  $maxKeyBytes   = 0;
 
 
     /**
@@ -605,16 +606,18 @@ class Database {
             $sql .= "  `$key` $type,\n";
         }
 
-        $sql .= "  PRIMARY KEY (`" . Strings::join($primary, "`, `") . "`)";
+        $sql .= "  PRIMARY KEY (" . $this->getKeyColumns($primary, $fields) . ")";
         foreach ($keys as $key) {
-            $sql .= ",\n  KEY `$key` (`$key`)";
+            $sql .= ",\n  KEY `$key` (" . $this->getKeyColumns([ $key ], $fields) . ")";
         }
         foreach ($indexes as $index) {
             $unique  = $index["isUnique"] ? "UNIQUE " : "";
-            $columns = Strings::join($index["columns"], "`, `");
-            $sql    .= ",\n  {$unique}KEY `{$index["name"]}` (`$columns`)";
+            $columns = $this->getKeyColumns($index["columns"], $fields);
+            $sql    .= ",\n  {$unique}KEY `{$index["name"]}` ($columns)";
         }
-        $sql .= "\n) ENGINE=InnoDB DEFAULT CHARSET=$charset";
+        // The dynamic rows allow the keys of a varchar(255) in utf8mb4, as the default rows of
+        // MySQL 5.6 and MariaDB 10.1 and older limit a key to 767 bytes
+        $sql .= "\n) ENGINE=InnoDB DEFAULT CHARSET=$charset ROW_FORMAT=DYNAMIC";
 
         $this->execute($sql);
         return $sql;
@@ -785,7 +788,8 @@ class Database {
             $sql .= "DROP PRIMARY KEY, ";
         }
 
-        $sql .= "ADD PRIMARY KEY (" . Strings::join($primary, ", ") . ")";
+        $types = $this->getColumnTypes($tableName);
+        $sql  .= "ADD PRIMARY KEY (" . $this->getKeyColumns($primary, $types) . ")";
         $this->execute($sql);
         return $sql;
     }
@@ -817,9 +821,9 @@ class Database {
     ): string {
         $columns = count($columns) > 0 ? $columns : [ $name ];
         $unique  = $isUnique ? "UNIQUE " : "";
-        $list    = Strings::join($columns, "`, `");
+        $list    = $this->getKeyColumns($columns, $this->getColumnTypes($tableName));
 
-        $sql = "CREATE {$unique}INDEX `$name` ON `$tableName` (`$list`)";
+        $sql = "CREATE {$unique}INDEX `$name` ON `$tableName` ($list)";
         $this->execute($sql);
         return $sql;
     }
@@ -846,9 +850,9 @@ class Database {
             $sql = "ALTER TABLE `$tableName` RENAME INDEX `$oldName` TO `$newName`";
         } else {
             $unique = $isUnique ? "UNIQUE " : "";
-            $list   = Strings::join($columns, "`, `");
+            $list   = $this->getKeyColumns($columns, $this->getColumnTypes($tableName));
             $sql    = "ALTER TABLE `$tableName` DROP INDEX `$oldName`, " .
-                "ADD {$unique}INDEX `$newName` (`$list`)";
+                "ADD {$unique}INDEX `$newName` ($list)";
         }
         $this->execute($sql);
         return $sql;
@@ -867,6 +871,127 @@ class Database {
             return version_compare($number, "10.5.2", ">=");
         }
         return version_compare($number, "5.7.0", ">=");
+    }
+
+    /**
+     * Returns the Columns of a Key, with the length of its text Columns when they are too long
+     * @param list<string>         $columns
+     * @param array<string,string> $types
+     * @return string
+     */
+    private function getKeyColumns(array $columns, array $types): string {
+        $charBytes  = $this->getCharBytes();
+        $fixedBytes = 0;
+        $lengths    = [];
+
+        // The text Columns count by the bytes of their characters, and the others by their type
+        foreach ($columns as $column) {
+            $type = Strings::toLowerCase($types[$column] ?? "");
+            if (preg_match("/^(var)?char\\((\\d+)\\)/", $type, $matches) === 1) {
+                $lengths[$column] = (int)$matches[2];
+            } else {
+                $fixedBytes += $this->getTypeBytes($type);
+            }
+        }
+
+        // The Key fits, or it has no text to shorten
+        $textBytes = array_sum($lengths) * $charBytes;
+        if ($fixedBytes + $textBytes <= $this->getMaxKeyBytes() || count($lengths) === 0) {
+            return "`" . Strings::join($columns, "`, `") . "`";
+        }
+
+        // The available characters are shared by the text Columns, and what a short one does
+        // not use is left for the longer ones
+        $available = intdiv($this->getMaxKeyBytes() - $fixedBytes, $charBytes);
+        $pending   = count($lengths);
+        $prefixes  = [];
+        asort($lengths);
+
+        foreach ($lengths as $column => $length) {
+            $prefixes[$column] = min($length, intdiv($available, $pending));
+            $available        -= $prefixes[$column];
+            $pending          -= 1;
+        }
+
+        $result = [];
+        foreach ($columns as $column) {
+            $prefix = $prefixes[$column] ?? 0;
+            $length = $lengths[$column] ?? 0;
+            if ($prefix > 0 && $prefix < $length) {
+                $result[] = "`$column`($prefix)";
+            } else {
+                $result[] = "`$column`";
+            }
+        }
+        return Strings::join($result, ", ");
+    }
+
+    /**
+     * Returns the Types of the Columns of the Table
+     * @param string $tableName
+     * @return array<string,string>
+     */
+    private function getColumnTypes(string $tableName): array {
+        $request = $this->queryData("SHOW COLUMNS FROM `$tableName`");
+        $result  = [];
+        foreach ($request as $row) {
+            $data = new Dictionary($row);
+            $result[$data->getString("Field")] = $data->getString("Type");
+        }
+        return $result;
+    }
+
+    /**
+     * Returns the max bytes of a Key in the Server
+     * @return int
+     */
+    private function getMaxKeyBytes(): int {
+        if ($this->maxKeyBytes > 0) {
+            return $this->maxKeyBytes;
+        }
+
+        // MySQL 5.6 and MariaDB 10.1 and older limit a Key to 767 bytes unless the large
+        // prefix and the Barracuda format are on, and the newer ones removed both variables
+        $prefix = $this->queryData("SHOW VARIABLES LIKE 'innodb_large_prefix'");
+        $format = $this->queryData("SHOW VARIABLES LIKE 'innodb_file_format'");
+        $prefix = Strings::toUpperCase(Strings::toString($prefix[0]["Value"] ?? "ON"));
+        $format = Strings::toLowerCase(Strings::toString($format[0]["Value"] ?? "barracuda"));
+
+        $this->maxKeyBytes = 767;
+        if ($prefix === "ON" && $format === "barracuda") {
+            $this->maxKeyBytes = 3072;
+        }
+        return $this->maxKeyBytes;
+    }
+
+    /**
+     * Returns the bytes of a character in the Charset
+     * @return int
+     */
+    private function getCharBytes(): int {
+        $charset = Strings::toLowerCase($this->charset);
+        if ($charset === "" || $charset === "utf8" || $charset === "utf8mb3") {
+            return 3;
+        }
+        if ($charset === "utf8mb4") {
+            return 4;
+        }
+        return 1;
+    }
+
+    /**
+     * Returns the bytes of a Column of the given Type in a Key
+     * @param string $type
+     * @return int
+     */
+    private function getTypeBytes(string $type): int {
+        return match (true) {
+            Strings::startsWith($type, "tinyint")   => 1,
+            Strings::startsWith($type, "smallint")  => 2,
+            Strings::startsWith($type, "mediumint") => 3,
+            Strings::startsWith($type, "int")       => 4,
+            default                                 => 8,
+        };
     }
 
     /**
