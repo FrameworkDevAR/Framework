@@ -950,18 +950,31 @@ class Database {
             return $this->maxKeyBytes;
         }
 
-        // MySQL 5.6 and MariaDB 10.1 and older limit a Key to 767 bytes unless the large
-        // prefix and the Barracuda format are on, and the newer ones removed both variables
         $prefix = $this->queryData("SHOW VARIABLES LIKE 'innodb_large_prefix'");
         $format = $this->queryData("SHOW VARIABLES LIKE 'innodb_file_format'");
-        $prefix = Strings::toUpperCase(Strings::toString($prefix[0]["Value"] ?? "ON"));
-        $format = Strings::toLowerCase(Strings::toString($format[0]["Value"] ?? "barracuda"));
-
-        $this->maxKeyBytes = 767;
-        if ($prefix === "ON" && $format === "barracuda") {
-            $this->maxKeyBytes = 3072;
-        }
+        $this->maxKeyBytes = self::getKeyBytesFor(
+            isset($prefix[0]["Value"]) ? Strings::toString($prefix[0]["Value"]) : null,
+            isset($format[0]["Value"]) ? Strings::toString($format[0]["Value"]) : null,
+        );
         return $this->maxKeyBytes;
+    }
+
+    /**
+     * Returns the max bytes of a Key, from the variables of the Server that has them
+     * @param string|null $prefix
+     * @param string|null $format
+     * @return int
+     */
+    private static function getKeyBytesFor(?string $prefix, ?string $format): int {
+        // MySQL 5.6 and MariaDB 10.1 and older limit a Key to 767 bytes unless the large
+        // prefix and the Barracuda format are on. The newer ones removed the large prefix,
+        // and MariaDB 10.3 to 10.5 kept the format with a value that has no effect
+        if ($prefix === null) {
+            return 3072;
+        }
+        $isLarge     = Strings::toUpperCase($prefix) === "ON";
+        $isBarracuda = Strings::toLowerCase($format ?? "barracuda") === "barracuda";
+        return $isLarge && $isBarracuda ? 3072 : 767;
     }
 
     /**
