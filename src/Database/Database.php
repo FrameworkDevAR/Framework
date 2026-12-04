@@ -950,9 +950,11 @@ class Database {
             return $this->maxKeyBytes;
         }
 
-        $prefix = $this->queryData("SHOW VARIABLES LIKE 'innodb_large_prefix'");
-        $format = $this->queryData("SHOW VARIABLES LIKE 'innodb_file_format'");
+        $version = $this->queryData("SELECT VERSION() AS version");
+        $prefix  = $this->queryData("SHOW VARIABLES LIKE 'innodb_large_prefix'");
+        $format  = $this->queryData("SHOW VARIABLES LIKE 'innodb_file_format'");
         $this->maxKeyBytes = self::getKeyBytesFor(
+            Strings::toString($version[0]["version"] ?? ""),
             isset($prefix[0]["Value"]) ? Strings::toString($prefix[0]["Value"]) : null,
             isset($format[0]["Value"]) ? Strings::toString($format[0]["Value"]) : null,
         );
@@ -960,19 +962,30 @@ class Database {
     }
 
     /**
-     * Returns the max bytes of a Key, from the variables of the Server that has them
+     * Returns the max bytes of a Key, from the version of the Server and its variables
+     * @param string      $version
      * @param string|null $prefix
      * @param string|null $format
      * @return int
      */
-    private static function getKeyBytesFor(?string $prefix, ?string $format): int {
-        // MySQL 5.6 and MariaDB 10.1 and older limit a Key to 767 bytes unless the large
-        // prefix and the Barracuda format are on. The newer ones removed the large prefix,
-        // and MariaDB 10.3 to 10.5 kept the format with a value that has no effect
+    private static function getKeyBytesFor(string $version, ?string $prefix, ?string $format): int {
+        // MariaDB 10.3 to 10.5 keep both variables with no effect, empty unless an old config
+        // still sets them, so their value says nothing, and MySQL 8 and MariaDB 10.6 removed them
+        $number = Strings::substringBefore($version, "-");
+        if (Strings::contains($version, "MariaDB", caseInsensitive: true)) {
+            if (version_compare($number, "10.3.0", ">=")) {
+                return 3072;
+            }
+        } elseif (version_compare($number, "8.0.0", ">=")) {
+            return 3072;
+        }
         if ($prefix === null) {
             return 3072;
         }
-        $isLarge     = Strings::toUpperCase($prefix) === "ON";
+
+        // MySQL 5.6 and MariaDB 10.1 and older limit a Key to 767 bytes unless the large
+        // prefix and the Barracuda format are on, which MySQL 5.7 and MariaDB 10.2 turn on
+        $isLarge     = Strings::toUpperCase($prefix) === "ON" || $prefix === "1";
         $isBarracuda = Strings::toLowerCase($format ?? "barracuda") === "barracuda";
         return $isLarge && $isBarracuda ? 3072 : 767;
     }
