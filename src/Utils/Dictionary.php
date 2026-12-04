@@ -516,6 +516,15 @@ class Dictionary implements Countable, IteratorAggregate, JsonSerializable {
     }
 
     /**
+     * Gets the values of the Array of the given key as a list
+     * @param Enum|int|string $key
+     * @return list<mixed>
+     */
+    public function getValues(Enum|int|string $key): array {
+        return array_values($this->getArray($key));
+    }
+
+    /**
      * Gets the value of the given key as a JSON
      * @param Enum|int|string $key
      * @return string

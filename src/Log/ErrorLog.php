@@ -14,6 +14,7 @@ use Framework\Log\Schema\LogErrorQuery;
 use Framework\System\Config;
 use Framework\Date\Date;
 use Framework\Utils\Arrays;
+use Framework\Utils\Dictionary;
 use Framework\Utils\Strings;
 
 use ErrorException;
@@ -115,26 +116,31 @@ class ErrorLog extends LogErrorSchema {
      * @return bool
      */
     public static function shutdown(): bool {
-        $error = error_get_last();
-        if ($error === null) {
+        $error = new Dictionary(error_get_last());
+        if ($error->isEmpty()) {
             return false;
         }
+
+        // Since PHP 8.5 a fatal error can come with the backtrace it had when it happened,
+        // like one that ran out of time, while one that ran out of memory comes without it
         return self::handler(
-            $error["type"],
-            $error["message"],
-            $error["file"],
-            $error["line"],
+            $error->getInt("type"),
+            $error->getString("message"),
+            $error->getString("file"),
+            $error->getInt("line"),
             route: Framework::getRoute(),
+            trace: $error->getValues("trace"),
         );
     }
 
     /**
      * Handles the PHP Error
-     * @param int    $errorCode
-     * @param string $description
-     * @param string $filePath    Optional.
-     * @param int    $line        Optional.
-     * @param string $route       Optional.
+     * @param int         $errorCode
+     * @param string      $description
+     * @param string      $filePath    Optional.
+     * @param int         $line        Optional.
+     * @param string      $route       Optional.
+     * @param list<mixed> $trace       Optional.
      * @return bool
      */
     public static function handler(
@@ -143,6 +149,7 @@ class ErrorLog extends LogErrorSchema {
         string $filePath = "",
         int $line = 0,
         string $route = "",
+        array $trace = [],
     ): bool {
         if (!self::hasPrimaryKey() || Builder::isBuilding()) {
             return false;
@@ -152,7 +159,7 @@ class ErrorLog extends LogErrorSchema {
 
         $filePath    = self::getFilePath($filePath);
         $description = self::getDescription($description);
-        [ $description, $backtrace ] = self::getBacktrace($description, $route);
+        [ $description, $backtrace ] = self::getBacktrace($description, $route, $trace);
 
         $query = new LogErrorQuery();
         $query->errorCode->equal($errorCode);
@@ -292,11 +299,16 @@ class ErrorLog extends LogErrorSchema {
 
     /**
      * Parses and returns the Backtrace
-     * @param string $description
-     * @param string $route       Optional.
+     * @param string      $description
+     * @param string      $route       Optional.
+     * @param list<mixed> $fatalTrace  Optional.
      * @return array{string,string}
      */
-    private static function getBacktrace(string $description, string $route = ""): array {
+    private static function getBacktrace(
+        string $description,
+        string $route = "",
+        array $fatalTrace = [],
+    ): array {
         if (Strings::contains($description, "Stack trace")) {
             $desParts    = Strings::split($description, "Stack trace:\n");
             $description = $desParts[0] ?? $description;
@@ -318,7 +330,6 @@ class ErrorLog extends LogErrorSchema {
             return [ $description, $backtrace ];
         }
 
-        $trace     = debug_backtrace();
         $backtrace = "";
         $index     = 1;
 
@@ -329,17 +340,31 @@ class ErrorLog extends LogErrorSchema {
             $backtrace = "Route: $route\n";
         }
 
-        for ($i = count($trace) - 1; $i >= 2; $i -= 1) {
-            $item     = $trace[$i] ?? [];
-            $function = $item["function"] ?? "";
+        // The backtrace of a fatal error is whole, while the one taken here starts with
+        // the calls of this Log, which are left out
+        $trace = $fatalTrace;
+        $last  = 0;
+        if (count($trace) === 0) {
+            $trace = debug_backtrace();
+            $last  = 2;
+        }
+
+        for ($i = count($trace) - 1; $i >= $last; $i -= 1) {
+            $item     = new Dictionary($trace[$i] ?? []);
+            $function = $item->getString("function");
             $file     = "<unknown file>";
-            if (isset($item["file"])) {
-                $file = self::getFilePath($item["file"]);
+            if ($item->hasValue("file")) {
+                $file = self::getFilePath($item->getString("file"));
+            }
+
+            $line = "<unknown line>";
+            if ($item->hasValue("line")) {
+                $line = $item->getString("line");
             }
 
             $backtrace .= "#{$index}- ";
             $backtrace .= "$file ";
-            $backtrace .= "(" . ($item["line"] ?? "<unknown line>") . ") ";
+            $backtrace .= "($line) ";
             $backtrace .= " -> {$function}()" . "\n";
             $index     += 1;
         }

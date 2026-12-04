@@ -884,6 +884,24 @@ class DictionaryTest extends TestCase {
     }
 
 
+    #[DataProvider("providerGetValues")]
+    public function testGetValues(mixed $input, Enum|int|string $key, array $expected): void {
+        $d = new Dictionary($input);
+        $this->assertSame($expected, $d->getValues($key));
+    }
+
+    public static function providerGetValues(): array {
+        return [
+            "a list"          => [ [ "arr" => [ "x", "y" ]], "arr", [ "x", "y" ] ],
+            "keys are left"   => [ [ "arr" => [ "a" => 1, "b" => "x" ]], "arr", [ 1, "x" ] ],
+            "gaps are closed" => [ [ "arr" => [ 2 => "x", 5 => "y" ]], "arr", [ "x", "y" ] ],
+            "missing key"     => [ [], "no", [] ],
+            "non array value" => [ [ "arr" => "str" ], "arr", [] ],
+            "enum key"        => [ [ "Key" => [ "k" => "x" ]], TestDictionaryEnum::Key, [ "x" ] ],
+        ];
+    }
+
+
     #[DataProvider("providerGetJSON")]
     public function testGetJSON(mixed $input, Enum|int|string $key, string $expected): void {
         $d = new Dictionary($input);

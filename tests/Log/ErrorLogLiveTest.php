@@ -176,6 +176,24 @@ class ErrorLogLiveTest extends LiveTestCase {
         );
     }
 
+    public function testTheTraceOfAFatalErrorIsUsed(): void {
+        // Since PHP 8.5 the shutdown gets the backtrace the fatal error had, which
+        // comes from the innermost call out, with nothing of the Log to leave off
+        ErrorLog::handler(E_ERROR, "Maximum execution time exceeded", route: "/job/run", trace: [
+            [ "file" => "/tmp/inner.php", "line" => 12, "function" => "inner" ],
+            [ "file" => "/tmp/outer.php", "line" => 34, "function" => "outer" ],
+            [ "function" => "main" ],
+        ]);
+
+        $this->assertSame(
+            "Route: /job/run\n" .
+            "#1- <unknown file> (<unknown line>)  -> main()\n" .
+            "#2- /tmp/outer.php (34)  -> outer()\n" .
+            "#3- /tmp/inner.php (12)  -> inner()\n",
+            $this->onlyOne()->backtrace,
+        );
+    }
+
     public function testTheFrameworkPathIsShort(): void {
         // The rows are read in a browser, where the whole path of the machine
         // that ran it is noise

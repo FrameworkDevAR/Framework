@@ -230,7 +230,7 @@ $dict-&gt;getDate(&quot;createdAt&quot;); // a Date — and getDateParsed()</cod
 <p>Nested values come back wrapped, so the same typed reads continue down the tree:</p>
 <pre><code class="language-php">$dict-&gt;getDict(&quot;options&quot;);     // another Dictionary
 $dict-&gt;getList(&quot;rows&quot;);        // a list of Dictionaries
-$dict-&gt;getArray(&quot;tags&quot;);       // and getInts, getStrings, getJSON
+$dict-&gt;getArray(&quot;tags&quot;);       // and getValues, getInts, getStrings, getJSON
 
 $dict-&gt;findDict(&quot;id&quot;, 7);      // search a list of Dictionaries</code></pre>
 <pre><code class="language-php">$dict-&gt;has(&quot;name&quot;);            // and hasValue, contains, containsInt
