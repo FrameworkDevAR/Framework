@@ -25,6 +25,8 @@ class Builder {
     private const BuildingFile = ".building";
     private const BuildingTime = 120;
 
+    private static bool $isRunning = false;
+
     /** @var array<string,string> */
     private static array $templates = [];
 
@@ -66,11 +68,16 @@ class Builder {
         );
 
         // Execute each Builder
-        foreach ($classes as $class) {
-            $instance = $class->newInstance();
-            if ($instance instanceof DiscoveryBuilder) {
-                $created += $instance::generateCode();
+        self::$isRunning = true;
+        try {
+            foreach ($classes as $class) {
+                $instance = $class->newInstance();
+                if ($instance instanceof DiscoveryBuilder) {
+                    $created += $instance::generateCode();
+                }
             }
+        } finally {
+            self::$isRunning = false;
         }
 
 
@@ -79,6 +86,17 @@ class Builder {
         // Calculate and show the time taken
         $time = $timer->getElapsedText();
         print("\nGenerated $created files in $time\n");
+    }
+
+    /**
+     * Returns true while this process runs the Builders
+     * @return bool
+     */
+    public static function isRunning(): bool {
+        // Unlike isBuilding, it is only true in the build itself and never in the requests
+        // that arrive meanwhile, so the code can skip what the build does not need, like
+        // the database
+        return self::$isRunning;
     }
 
     /**

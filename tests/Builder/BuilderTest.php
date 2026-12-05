@@ -115,6 +115,18 @@ class BuilderTest extends TestCase {
     }
 
 
+    public function testIsRunningOutsideTheBuild(): void {
+        // Even with the file of a build there, only the build itself is running
+        $filePath = Package::getBasePath(".building");
+        try {
+            touch($filePath);
+            $this->assertFalse(Builder::isRunning());
+        } finally {
+            @unlink($filePath);
+        }
+    }
+
+
     #[DataProvider("providerGenerateCodeWithoutData")]
     public function testGenerateCodeWithoutData(string $name, string $expected): void {
         $result = 1;

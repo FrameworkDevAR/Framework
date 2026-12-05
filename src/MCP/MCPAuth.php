@@ -29,9 +29,12 @@ class MCPAuth {
     public const AuthorizePath = "/authorize";
     public const TokenPath     = "/token";
 
+
     private static string $authorizeRoute = "";
-    private static ?Access $access        = null;
-    private static bool $writesAsUser     = false;
+
+    private static string $access = "Admin";
+
+    private static bool $writesAsUser = false;
 
 
 
@@ -45,12 +48,14 @@ class MCPAuth {
     }
 
     /**
-     * Sets the Access that a Credential needs to allow an App
-     * @param Access $access
+     * Sets the name of the Access that a Credential needs to allow an App
+     * @param string $access
      * @return void
      */
     #[NotTested("It only stores the Access")]
-    public static function setAccess(Access $access): void {
+    public static function setAccess(string $access): void {
+        // It is a name and not the Access, as the build loads the config before it generates
+        // the Access, so a fresh install could not build
         self::$access = $access;
     }
 
@@ -406,9 +411,9 @@ class MCPAuth {
      * @return bool
      */
     private static function hasAccess(): bool {
-        // The Accesses are of each App, so Admin might not be one, and the level of None would
-        // grant everyone
-        $access = self::$access ?? Access::fromValue("Admin");
+        // The Accesses are of each App, so Admin might not be one, and a name that is not one
+        // is None, whose level would grant everyone
+        $access = Access::fromValue(self::$access);
         return $access !== Access::None && Auth::grant($access);
     }
 
