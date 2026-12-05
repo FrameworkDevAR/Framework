@@ -429,7 +429,7 @@ class MCPAuth {
     }
 
     /**
-     * Returns the Url of the App with the given Path
+     * Returns the Url of the MCP with the given Path
      * @param string $path
      * @return string
      */
@@ -438,11 +438,13 @@ class MCPAuth {
     }
 
     /**
-     * Returns the Url of the App, which issues the Tokens
+     * Returns the Url of the MCP, which issues the Tokens
      * @return string
      */
     private static function getIssuer(): string {
-        return Strings::stripEnd(Config::getUrl(), "/");
+        // The MCP can have a host of its own, where the web server only sends its paths, so the
+        // clients have to register and get the Tokens there. Without one it is the Url of the App
+        return Strings::stripEnd(Config::getMcpUrl(), "/");
     }
 
     /**

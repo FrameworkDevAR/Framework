@@ -1,20 +1,36 @@
 <?php
 namespace Tests\MCP;
 
+use Framework\Core\Configs;
 use Framework\MCP\MCPAuth;
 use Framework\MCP\MCPServer;
 
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+use Tests\TestHelpers;
+
 /**
  * The MCP Auth
  */
 class MCPAuthTest extends TestCase {
 
+    use TestHelpers;
+
+    private string $url    = "";
+    private string $mcpUrl = "";
+
+    #[\Override]
+    protected function setUp(): void {
+        $this->url    = Configs::getString("url");
+        $this->mcpUrl = Configs::getString("mcpUrl");
+    }
+
     #[\Override]
     protected function tearDown(): void {
         MCPAuth::setAuthorizeRoute("");
+        $this->setConfig("URL", $this->url);
+        $this->setConfig("MCP_URL", $this->mcpUrl);
     }
 
 
@@ -64,6 +80,15 @@ class MCPAuthTest extends TestCase {
         MCPAuth::setAuthorizeRoute("oauth/{requestID}");
         $this->assertStringStartsWith("Bearer resource_metadata=\"", MCPAuth::getAuthenticate());
         $this->assertStringEndsWith(MCPAuth::ResourcePath . "\"", MCPAuth::getAuthenticate());
+    }
+
+    public function testTheMCPCanHaveAHostOfItsOwn(): void {
+        MCPAuth::setAuthorizeRoute("oauth/{requestID}");
+        $this->setConfig("URL", "https://app.test/");
+        $this->assertStringContainsString("https://app.test" . MCPAuth::ResourcePath, MCPAuth::getAuthenticate());
+
+        $this->setConfig("MCP_URL", "https://mcp.test/");
+        $this->assertStringContainsString("https://mcp.test" . MCPAuth::ResourcePath, MCPAuth::getAuthenticate());
     }
 
     #[DataProvider("providerIsValidVerifier")]
