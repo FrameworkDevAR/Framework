@@ -15,8 +15,9 @@ use Framework\Utils\Strings;
 /**
  * The File Paths
  * @phpstan-type FilePathData array{
- *   name:  string,
- *   title: string,
+ *   name:      string,
+ *   title:     string,
+ *   isPrivate: bool,
  * }
  */
 class FilePath implements DiscoveryBuilder {
@@ -28,19 +29,28 @@ class FilePath implements DiscoveryBuilder {
 
 
     /** @var list<string> */
-    private static array $paths       = [];
+    private static array $paths        = [];
 
     /** @var list<string> */
-    private static array $directories = [];
+    private static array $privatePaths = [];
+
+    /** @var list<string> */
+    private static array $directories  = [];
 
 
     /**
      * Registers a Path
      * @param string $name
+     * @param bool   $isPrivate Optional.
      * @return void
      */
-    public static function register(string $name): void {
-        if ($name !== "" && $name !== "example") {
+    public static function register(string $name, bool $isPrivate = false): void {
+        if ($name === "" || $name === "example") {
+            return;
+        }
+        if ($isPrivate) {
+            self::$privatePaths[] = $name;
+        } else {
             self::$paths[] = $name;
         }
     }
@@ -102,6 +112,17 @@ class FilePath implements DiscoveryBuilder {
     public static function getPrivatePath(int|string ...$pathParts): string {
         $basePath = self::getBasePath(forPrivate: true);
         return Storage::parsePath($basePath, ...$pathParts);
+    }
+
+    /**
+     * Returns the Files Path outside of the public folder with the given path parts
+     * @param int|string ...$pathParts
+     * @return string
+     */
+    public static function getPrivateFilesPath(int|string ...$pathParts): string {
+        // In the localhost the private path is the public one, so the files are kept together
+        $basePath = self::getBasePath(forPrivate: true);
+        return Storage::parsePath($basePath, Config::getFileDir(), ...$pathParts);
     }
 
     /**
@@ -234,8 +255,16 @@ class FilePath implements DiscoveryBuilder {
         }
         foreach ($basePaths as $basePath) {
             $paths[] = [
-                "name"  => $basePath,
-                "title" => Strings::upperCaseFirst($basePath),
+                "name"      => $basePath,
+                "title"     => Strings::upperCaseFirst($basePath),
+                "isPrivate" => false,
+            ];
+        }
+        foreach (self::$privatePaths as $basePath) {
+            $paths[] = [
+                "name"      => $basePath,
+                "title"     => Strings::upperCaseFirst($basePath),
+                "isPrivate" => true,
             ];
         }
         return $paths;
@@ -260,6 +289,12 @@ class FilePath implements DiscoveryBuilder {
         }
         foreach ($basePaths as $basePath) {
             $path = self::getPath($basePath);
+            if (Storage::createDir($path)) {
+                $paths[] = $basePath;
+            }
+        }
+        foreach (self::$privatePaths as $basePath) {
+            $path = self::getPrivateFilesPath($basePath);
             if (Storage::createDir($path)) {
                 $paths[] = $basePath;
             }

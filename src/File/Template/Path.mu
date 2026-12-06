@@ -8,6 +8,18 @@ use Framework\File\FilePath;
  */
 class Path {
 {{#paths}}
+{{#isPrivate}}
+
+    /**
+     * Returns the Path for the {{title}} files
+     * @param int|string ...$pathParts
+     * @return string
+     */
+    public static function get{{title}}Path(int|string ...$pathParts): string {
+        return FilePath::getPrivateFilesPath("{{name}}", ...$pathParts);
+    }
+{{/isPrivate}}
+{{^isPrivate}}
 
     /**
      * Returns the Dir for the {{title}} files
@@ -35,5 +47,6 @@ class Path {
     public static function get{{title}}Url(int|string ...$pathParts): string {
         return FilePath::getUrl("{{name}}", ...$pathParts);
     }
+{{/isPrivate}}
 {{/paths}}
 }

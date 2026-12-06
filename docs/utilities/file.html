@@ -272,6 +272,12 @@ Path::getSourceUrl(&quot;7&quot;, &quot;photo.png&quot;);   // public url</code>
 <code>getExportsPath()</code> and <code>getExportsUrl()</code> after the next build — so a typo becomes a
 compile-time error instead of a missing file. A <a href="../database/migrations.html#running">migration</a> can
 create the per-record sub-directories as data is added.</p>
+<p>A path registered with <code>isPrivate: true</code> is kept in the files folder next to the public one, outside
+the folder the server publishes, so its files are never reached by a url. It only gets the path accessor, and in the
+localhost, where nothing is private, it sits with the other files:</p>
+<pre><code class="language-php">FilePath::register(&quot;drafts&quot;, isPrivate: true);
+
+Path::getDraftsPath(&quot;page.html&quot;);   // absolute path on disk, outside the public folder</code></pre>
                 <div class="page-nav"><a href="date.html"><span class="dir">← Previous</span><span class="ttl">Date &amp; Time</span></a><a class="next" href="io.html"><span class="dir">Next →</span><span class="ttl">Requests &amp; IO</span></a></div>
                 </article>
                 <nav class="toc" aria-label="On this page">

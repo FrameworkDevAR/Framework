@@ -23,6 +23,7 @@ class FilePathTest extends TestCase {
     protected function setUp(): void {
         // reset internal static state before each test
         $this->setPrivateStaticProperty(FilePath::class, "paths", []);
+        $this->setPrivateStaticProperty(FilePath::class, "privatePaths", []);
         $this->setPrivateStaticProperty(FilePath::class, "directories", []);
 
         $_SERVER = [];
@@ -41,9 +42,9 @@ class FilePathTest extends TestCase {
 
 
     #[DataProvider("providerRegister")]
-    public function testRegister(string $input, bool $expected): void {
-        FilePath::register($input);
-        $paths = $this->getPrivateStaticProperty(FilePath::class, "paths");
+    public function testRegister(string $input, bool $isPrivate, string $property, bool $expected): void {
+        FilePath::register($input, isPrivate: $isPrivate);
+        $paths = $this->getPrivateStaticProperty(FilePath::class, $property);
         if ($expected) {
             $this->assertContains($input, $paths);
         } else {
@@ -53,9 +54,11 @@ class FilePathTest extends TestCase {
 
     public static function providerRegister(): array {
         return [
-            "valid"   => [ "test1", true ],
-            "invalid" => [ "", false ],
-            "example" => [ "example", false ],
+            "valid"          => [ "test1", false, "paths", true ],
+            "invalid"        => [ "", false, "paths", false ],
+            "example"        => [ "example", false, "paths", false ],
+            "private"        => [ "test2", true, "privatePaths", true ],
+            "private public" => [ "test3", true, "paths", false ],
         ];
     }
 
@@ -128,6 +131,24 @@ class FilePathTest extends TestCase {
             "single"   => [ [ "test" ], "/test" ],
             "multiple" => [ [ "test", "subdir", "file.txt" ], "/test/subdir/file.txt" ],
             "mixed"    => [ [ "test", 123, "file.txt" ], "/test/123/file.txt" ],
+        ];
+    }
+
+
+    #[DataProvider("providerGetPrivateFilesPath")]
+    public function testGetPrivateFilesPath(string $ip, array $pathParts, string $expectedEnd): void {
+        $_SERVER["REMOTE_ADDR"] = $ip;
+        $path     = FilePath::getPrivateFilesPath(...$pathParts);
+        $expected = FilePath::getBasePath(forPrivate: true) . "/" . Config::getFileDir() . $expectedEnd;
+        $this->assertEquals($expected, $path);
+    }
+
+    public static function providerGetPrivateFilesPath(): array {
+        return [
+            "empty"        => [ "", [], "" ],
+            "single"       => [ "", [ "site" ], "/site" ],
+            "multiple"     => [ "", [ "site", "images", "logo.png" ], "/site/images/logo.png" ],
+            "local single" => [ "127.0.0.1", [ "site" ], "/site" ],
         ];
     }
 
@@ -267,23 +288,29 @@ class FilePathTest extends TestCase {
 
 
     #[DataProvider("providerCollectPaths")]
-    public function testCollectPaths(array $register, array $expected): void {
+    public function testCollectPaths(array $register, array $private, array $expected): void {
         foreach ($register as $name) {
             FilePath::register($name);
+        }
+        foreach ($private as $name) {
+            FilePath::register($name, isPrivate: true);
         }
         $this->assertSame($expected, FilePath::collectPaths());
     }
 
     public static function providerCollectPaths(): array {
         $base = [
-            [ "name" => "source",  "title" => "Source" ],
-            [ "name" => "thumbs",  "title" => "Thumbs" ],
-            [ "name" => "avatars", "title" => "Avatars" ],
+            [ "name" => "source",  "title" => "Source",  "isPrivate" => false ],
+            [ "name" => "thumbs",  "title" => "Thumbs",  "isPrivate" => false ],
+            [ "name" => "avatars", "title" => "Avatars", "isPrivate" => false ],
         ];
+        $docs = [ "name" => "docs", "title" => "Docs", "isPrivate" => false ];
+        $site = [ "name" => "site", "title" => "Site", "isPrivate" => true ];
         return [
-            "defaults"        => [ [], $base ],
-            "with_registered" => [ [ "docs" ], [ ...$base, [ "name" => "docs", "title" => "Docs" ] ] ],
-            "skips_invalid"   => [ [ "", "example" ], $base ],
+            "defaults"        => [ [], [], $base ],
+            "with_registered" => [ [ "docs" ], [], [ ...$base, $docs ] ],
+            "with_private"    => [ [ "docs" ], [ "site" ], [ ...$base, $docs, $site ] ],
+            "skips_invalid"   => [ [ "", "example" ], [ "" ], $base ],
         ];
     }
 
@@ -328,7 +355,10 @@ class FilePathTest extends TestCase {
 
 
     public function testEnsurePaths(): void {
+        // The private paths go above the index path outside the localhost
+        $_SERVER["REMOTE_ADDR"] = "127.0.0.1";
         FilePath::register("docs");
+        FilePath::register("site", isPrivate: true);
         FilePath::registerDirectory("images");
 
         ob_start();
@@ -342,6 +372,7 @@ class FilePathTest extends TestCase {
             $this->assertDirectoryExists(FilePath::getPath($basePath));
         }
         $this->assertDirectoryExists(FilePath::getPath("source/0/images"));
+        $this->assertDirectoryExists(FilePath::getPrivateFilesPath("site"));
     }
 
 
@@ -376,7 +407,7 @@ class FilePathTest extends TestCase {
 
         // Every path it collected got a getter of its own
         foreach (FilePath::collectPaths() as $path) {
-            $this->assertStringContainsString("function get{$path["title"]}Dir(", $code);
+            $this->assertStringContainsString("function get{$path["title"]}Path(", $code);
         }
 
         $error = null;

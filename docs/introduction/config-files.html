@@ -99,6 +99,7 @@ temp). The build generates a typed <code>Path</code> class for them, and the dir
 <figure class="code"><figcaption class="code-tab">config/File.config.php</figcaption><pre><code class="language-php">use Framework\File\FilePath;
 
 FilePath::register(&quot;exports&quot;);
+FilePath::register(&quot;drafts&quot;, isPrivate: true);
 FilePath::registerDirectory(&quot;archive&quot;);</code></pre></figure>
 
 <h2 id="intl">Languages</h2>
