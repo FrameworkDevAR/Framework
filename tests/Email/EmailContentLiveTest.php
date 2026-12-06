@@ -218,7 +218,38 @@ class EmailContentLiveTest extends LiveTestCase {
             "three breaks are two"  => [ "One\n\n\nTwo", "One<br><br>Two" ],
             "four breaks are two"   => [ "One\n\n\n\nTwo", "One<br><br>Two" ],
             "html is left as it is" => [ "<p>One</p>\n\n<p>Two</p>", "<p>One</p>\n\n<p>Two</p>" ],
+            "html of an editor"     => [ "<p>One</p>\n<p>Two<br>\nThree</p>", "<p>One</p>\n<p>Two<br>\nThree</p>" ],
+            "one html paragraph"    => [ "<p>One\nTwo</p>", "<p>One\nTwo</p>" ],
             "an empty paragraph"    => [ "<p></p>\n\n<p>One</p>", "\n\n<p>One</p>" ],
+            "text with a bold"      => [ "<b>One</b>\n\nTwo", "<b>One</b><br><br>Two" ],
+            "text with a link"      => [ "<a href=\"#\">One</a>\nTwo", "<a href=\"#\">One</a><br>Two" ],
+            "html of a list"        => [ "<ul>\n<li>One</li>\n</ul>", "<ul>\n<li>One</li>\n</ul>" ],
+            "nothing"               => [ "", "" ],
+        ];
+    }
+
+    /**
+     * A message as it is stored, and the HTML an editor is given
+     * @param string $message
+     * @param string $expected
+     * @return void
+     */
+    #[DataProvider("providerToEditorHtml")]
+    public function testTheMessageIsGivenToAnEditor(string $message, string $expected): void {
+        $this->assertSame($expected, EmailContent::toEditorHtml($message));
+    }
+
+    /**
+     * @return array<string,array{string,string}>
+     */
+    public static function providerToEditorHtml(): array {
+        return [
+            "a line"                => [ "One", "<p>One</p>" ],
+            "a line break"          => [ "One\nTwo", "<p>One<br>Two</p>" ],
+            "two paragraphs"        => [ "One\n\nTwo", "<p>One</p>\n\n<p>Two</p>" ],
+            "extra empty lines"     => [ "One\n\n\n\nTwo\n", "<p>One</p>\n\n<p>Two</p>" ],
+            "html is left as it is" => [ "<p>One</p>\n<p>Two</p>", "<p>One</p>\n<p>Two</p>" ],
+            "text with a bold"      => [ "<b>One</b>\n\nTwo", "<p><b>One</b></p>\n\n<p>Two</p>" ],
             "nothing"               => [ "", "" ],
         ];
     }

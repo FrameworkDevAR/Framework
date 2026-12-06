@@ -78,6 +78,24 @@ class EmailContent extends EmailContentSchema implements DiscoveryMigration {
     }
 
     /**
+     * Returns the message of an Email Content as HTML for an editor, with a paragraph for each
+     * empty line and a break for each line when it is plain text
+     * @param string $message
+     * @return string
+     */
+    public static function toEditorHtml(string $message): string {
+        if (self::isHtml($message)) {
+            return $message;
+        }
+
+        $paragraphs = [];
+        foreach (Strings::split($message, "\n\n", trim: true, skipEmpty: true) as $paragraph) {
+            $paragraphs[] = "<p>" . Strings::replace($paragraph, "\n", "<br>") . "</p>";
+        }
+        return Strings::join($paragraphs, "\n\n");
+    }
+
+    /**
      * Renders the Email Content message with Mustache
      * @param string              $message
      * @param array<string,mixed> $data    Optional.
@@ -85,7 +103,7 @@ class EmailContent extends EmailContentSchema implements DiscoveryMigration {
      */
     public static function render(string $message, array $data = []): string {
         $html = $message;
-        if (!Strings::contains($message, "</p>\n\n<p>")) {
+        if (!self::isHtml($message)) {
             $html = Strings::toHtml($message);
         }
 
@@ -95,6 +113,20 @@ class EmailContent extends EmailContentSchema implements DiscoveryMigration {
             $result = Strings::replace($result, "<br><br><br>", "<br><br>");
         }
         return $result;
+    }
+
+    /**
+     * Returns true if the message is HTML from an editor, rather than plain text
+     * @param string $message
+     * @return bool
+     */
+    private static function isHtml(string $message): bool {
+        // A message written in a class is plain text that may hold a <b> or a link, while one
+        // saved from an editor always has blocks, whose line breaks are only spaces
+        return Strings::match(
+            $message,
+            "/<(p|div|br|ul|ol|li|h[1-6]|table|blockquote|pre|hr)[\\s>\\/]/i",
+        );
     }
 
 
