@@ -14,6 +14,7 @@ class MCPToken extends MCPTokenSchema {
 
     public const AccessDuration  = 3600;
     public const RefreshDuration = 30 * 24 * 3600;
+    public const RetireDuration  = 60;
 
 
 
@@ -67,6 +68,29 @@ class MCPToken extends MCPTokenSchema {
             refreshTime:    Date::now()->add(seconds: self::RefreshDuration),
         );
         return [ $accessToken, $refreshToken ];
+    }
+
+    /**
+     * Leaves the Token with the given hashed Access Token working for a short time more
+     * @param string $accessToken
+     * @return bool
+     */
+    public static function retire(string $accessToken): bool {
+        // An App can refresh twice at once, or again when the answer is lost, and removing the
+        // Token right away would refuse the second one and disconnect it. One that was already
+        // retired is left as it is, so using it again never extends it
+        $endTime = Date::now()->add(seconds: self::RetireDuration);
+        $query   = new MCPTokenQuery();
+        $query->accessToken->equal($accessToken);
+        $query->refreshTime->greaterThan($endTime);
+        $result  = self::editEntity($query, refreshTime: $endTime);
+
+        // The Access Token is only shortened, as one that expired has to stay expired
+        $query = new MCPTokenQuery();
+        $query->accessToken->equal($accessToken);
+        $query->expirationTime->greaterThan($endTime);
+        self::editEntity($query, expirationTime: $endTime);
+        return $result;
     }
 
     /**

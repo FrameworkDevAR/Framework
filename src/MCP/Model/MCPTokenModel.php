@@ -12,6 +12,7 @@ use Framework\Date\Date;
     description:   "The tokens an app logs in to the MCP with, as a credential, stored hashed.",
     hasTimestamps: true,
     canCreate:     true,
+    canEdit:       true,
 )]
 class MCPTokenModel {
 

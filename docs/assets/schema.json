@@ -970,6 +970,10 @@
             {
                 "name": "createdTime",
                 "type": "date"
+            },
+            {
+                "name": "modifiedTime",
+                "type": "date"
             }
         ],
         "foreigns": [

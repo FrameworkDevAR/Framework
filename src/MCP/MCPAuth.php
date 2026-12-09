@@ -284,8 +284,9 @@ class MCPAuth {
                 return self::error("invalid_grant", 400);
             }
 
-            // Each Refresh Token is used once, so a stolen one stops working when used
-            MCPToken::remove($token->accessToken);
+            // Each Refresh Token is replaced when it is used, and it only works for a short
+            // time more, so a stolen one stops working
+            MCPToken::retire($token->accessToken);
             return self::getTokens($token->clientID, $token->credentialID);
         }
 
