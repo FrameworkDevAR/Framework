@@ -1,7 +1,10 @@
 <?php
 namespace Framework\Provider;
 
+use Framework\Analysis\Attr\NotTested;
+use Framework\Auth\Device;
 use Framework\Notification\NotificationOutput;
+use Framework\Notification\NotificationResult;
 use Framework\Notification\NotificationSender;
 use Framework\Provider\Curl;
 use Framework\Provider\Type\CurlMethod;
@@ -30,6 +33,7 @@ class OneSignal implements NotificationSender {
      * @return NotificationOutput
      */
     #[\Override]
+    #[NotTested("It posts to OneSignal")]
     public static function sendToAll(
         string $title,
         string $message,
@@ -66,6 +70,11 @@ class OneSignal implements NotificationSender {
         array $playerIDs,
         int $badge = 0,
     ): NotificationOutput {
+        $playerIDs = self::getSendableIDs($playerIDs);
+        if (count($playerIDs) === 0) {
+            return new NotificationOutput(NotificationResult::NoDevices);
+        }
+
         $params = [
             "include_subscription_ids" => $playerIDs,
         ];
@@ -135,10 +144,44 @@ class OneSignal implements NotificationSender {
         $data       = new Dictionary($response);
         $externalID = $data->getString("id");
         $error      = self::getError($data);
+
+        // A device that OneSignal no longer has is never reached again, so it is removed
+        foreach (self::getInvalidIDs($data) as $playerID) {
+            Device::removeByPlayer($playerID);
+        }
         if ($externalID === "") {
             return NotificationOutput::failed($error);
         }
         return NotificationOutput::sent($externalID, $error);
+    }
+
+    /**
+     * Returns the given Player IDs without the ones that can not be sent to
+     * @param list<string> $playerIDs
+     * @return list<string>
+     */
+    private static function getSendableIDs(array $playerIDs): array {
+        $result = [];
+        foreach ($playerIDs as $playerID) {
+            // The SDK gives a local ID to a device it could not register, and OneSignal
+            // refuses the whole push when one of them is in it, so the device is removed
+            if (Strings::startsWith($playerID, "local-")) {
+                Device::removeByPlayer($playerID);
+            } else {
+                $result[] = $playerID;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Returns the Player IDs that the response says are invalid
+     * @param Dictionary $response
+     * @return list<string>
+     */
+    private static function getInvalidIDs(Dictionary $response): array {
+        $errors = $response->getDict("errors");
+        return Arrays::toStrings($errors->getArray("invalid_player_ids"));
     }
 
     /**
