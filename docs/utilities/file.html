@@ -95,6 +95,26 @@ Storage::addFirstSlash($path);    // and removeFirstSlash()</code></pre>
 <pre><code class="language-php">Storage::createZip($zipPath, $files);
 Storage::extractZip($zipPath, $toDir);</code></pre>
 
+<h2 id="sftp">SFTP Storage</h2>
+<p><a class="src-link" href="https://github.com/FrameworkDevAR/Framework/blob/main/src/File/SFTPStorage.php" target="_blank" rel="noopener noreferrer"><code>SFTPStorage</code></a> keeps the files in another server, over SFTP, with the same methods as <code>Storage</code>, so a
+server that only stores and serves files runs no code. It needs <code>phpseclib/phpseclib</code>, and it is on once
+<code>SFTP_HOST</code> is set (see <a href="../introduction/configuration.html#sftp">Configuration</a>). The paths start at the folder the
+user sees, and the directories of a file are created when it is written:</p>
+<pre><code class="language-php">use Framework\File\SFTPStorage;
+
+SFTPStorage::writeFile(&quot;files/7/notes.txt&quot;, &quot;contents&quot;);
+SFTPStorage::uploadFile(&quot;files/7/photo.png&quot;, $localPath);
+SFTPStorage::downloadFile(&quot;files/7/photo.png&quot;, $localPath);
+SFTPStorage::readFile(&quot;files/7/notes.txt&quot;);
+
+SFTPStorage::moveFile($from, $to);    // replaces what is there
+SFTPStorage::copyFile($from, $to);    // through a local temp file
+SFTPStorage::deleteFile($path);
+SFTPStorage::deleteDir($dir);</code></pre>
+<p>It connects on the first call and keeps the connection for the rest of the request. A server that can not
+be reached, or whose host key is not the one of <code>SFTP_HOST_KEY</code>, is not tried again in that request, and every
+call answers <code>false</code> or empty. A write that fails deletes the part it wrote, like one over the quota of the server.</p>
+
 <h2 id="file">File uploads</h2>
 <p><a class="src-link" href="https://github.com/FrameworkDevAR/Framework/blob/main/src/File/File.php" target="_blank" rel="noopener noreferrer"><code>File</code></a> wraps a single uploaded file. Build one from the
 <a href="io.html#request">request</a> or from raw content, check it, then move it into place:</p>

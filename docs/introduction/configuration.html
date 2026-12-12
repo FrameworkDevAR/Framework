@@ -354,6 +354,18 @@ for its env-file argument, and the same idea as the
         <tr><td><code>REDIS_ACTIVE</code></td><td>Enables Redis.</td></tr>
     </tbody>
 </table>
+<h3 id="sftp" class="env-title">SFTP</h3>
+<p>The server of the SFTP Storage. See <a href="../utilities/file.html#sftp">SFTP Storage</a>.</p>
+<table class="api-table">
+    <thead><tr><th>Key</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>SFTP_HOST</code></td><td>The host of the server, which turns the SFTP Storage on.</td></tr>
+        <tr><td><code>SFTP_PORT</code></td><td>The SSH port of the server, 22 by default.</td></tr>
+        <tr><td><code>SFTP_USERNAME</code></td><td>The user that logs in.</td></tr>
+        <tr><td><code>SFTP_KEY_FILE</code></td><td>The path of the private key of that user.</td></tr>
+        <tr><td><code>SFTP_HOST_KEY</code></td><td>The public host key of the server, like <code>ssh-ed25519 AAAA…</code>, which the connection must match.</td></tr>
+    </tbody>
+</table>
 <h3 id="logs" class="env-title">Logs</h3>
 <p>Retention windows for each log type. See <a href="../features/logging.html#retention">Logging</a>.</p>
 <table class="api-table">

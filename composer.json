@@ -26,7 +26,8 @@
         "squizlabs/php_codesniffer": "^4.0",
         "slevomat/coding-standard": "~8.0",
         "phpunit/phpunit": "^11.5",
-        "dompdf/dompdf": "^3.1"
+        "dompdf/dompdf": "^3.1",
+        "phpseclib/phpseclib": "^3.0"
     },
     "scripts": {
         "test": "phpunit"
@@ -37,6 +38,7 @@
         "phpmailer/phpmailer": "Used for Mailing with SMTP",
         "openspout/openspout": "Used to Import/Export XLSX data",
         "dompdf/dompdf": "Used to create PDFs from HTML",
+        "phpseclib/phpseclib": "Used for the SFTP Storage",
         "ext-intl": "Used to convert the Strings to ASCII"
     },
     "config": {
