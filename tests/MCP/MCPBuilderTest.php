@@ -3,6 +3,7 @@ namespace Tests\MCP;
 
 use Framework\MCP\MCPBuilder;
 use Framework\MCP\Attr\MCPTool;
+use Framework\MCP\Attr\MCPToolset;
 use Framework\Discovery\Type\DiscoveryClass;
 use Framework\IO\Request;
 use Framework\System\Access;
@@ -37,6 +38,14 @@ class TestMCPTools {
 
     public static function helper(): void {
     }
+}
+
+#[MCPToolset("PMS log")]
+class TestMCPTitled {
+}
+
+#[MCPToolset("Hotel Rooms")]
+class TestMCPNamed {
 }
 
 class TestMCPSkipped {
@@ -140,7 +149,20 @@ class MCPBuilderTest extends TestCase {
             "an MCP class"    => [ "App\\Task\\TaskMCP", "search", "task_search" ],
             "another class"   => [ "App\\User\\UserRole", "getDefaults", "user_role_get_defaults" ],
             "without a space" => [ "TicketMCP", "getOne", "ticket_get_one" ],
+            "a toolset title" => [ TestMCPTitled::class, "getAll", "pms_log_get_all" ],
+            "two words"       => [ TestMCPNamed::class, "getAll", "hotel_rooms_get_all" ],
         ];
+    }
+
+
+    public function testTheClassPrefixHasNoMCPAtTheEnd(): void {
+        $this->assertSame("pms_log", MCPBuilder::getClassPrefix("App\\Hospitality\\PMSLog"));
+        $this->assertSame("ticket", MCPBuilder::getClassPrefix("App\\Support\\TicketMCP"));
+    }
+
+    public function testTheClassTitleComesFromItsPrefix(): void {
+        $this->assertSame("Pms log", MCPBuilder::getClassTitle("App\\Hospitality\\PMSLog"));
+        $this->assertSame("Ticket", MCPBuilder::getClassTitle("App\\Support\\TicketMCP"));
     }
 
 
@@ -154,6 +176,8 @@ class MCPBuilderTest extends TestCase {
             "an MCP class"    => [ "App\\Task\\TaskMCP", "search", "Task: Search" ],
             "another class"   => [ "App\\User\\UserRole", "getDefaults", "User role: Get defaults" ],
             "without a space" => [ "TicketMCP", "getOne", "Ticket: Get one" ],
+            "a toolset title" => [ TestMCPTitled::class, "getAll", "PMS log: Get all" ],
+            "two words"       => [ TestMCPNamed::class, "getAll", "Hotel Rooms: Get all" ],
         ];
     }
 

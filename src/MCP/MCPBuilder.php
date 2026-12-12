@@ -7,9 +7,12 @@ use Framework\Discovery\Discovery;
 use Framework\Discovery\Type\DiscoveryBuilder;
 use Framework\Discovery\Type\DiscoveryClass;
 use Framework\MCP\Attr\MCPTool;
+use Framework\MCP\Attr\MCPToolset;
 use Framework\MCP\MCPSignature;
 use Framework\Discovery\Attr\Priority;
 use Framework\Utils\Strings;
+
+use ReflectionClass;
 
 /**
  * The MCP Builder
@@ -63,8 +66,11 @@ class MCPBuilder implements DiscoveryBuilder {
      * @return string
      */
     public static function getToolName(string $className, string $methodName): string {
-        $prefix = Strings::substringAfter($className, "\\");
-        $prefix = Strings::toSnakeCase(Strings::stripEnd($prefix, "MCP"));
+        $title  = self::getToolset($className)->title ?? "";
+        $prefix = self::getClassPrefix($className);
+        if ($title !== "") {
+            $prefix = self::getToolsetName($title);
+        }
         return $prefix . "_" . Strings::toSnakeCase($methodName);
     }
 
@@ -75,11 +81,56 @@ class MCPBuilder implements DiscoveryBuilder {
      * @return string
      */
     public static function getToolTitle(string $className, string $methodName): string {
-        $prefix = Strings::substringAfter($className, "\\");
-        $prefix = Strings::toSnakeCase(Strings::stripEnd($prefix, "MCP"));
-        $prefix = Strings::upperCaseFirst(Strings::replace($prefix, "_", " "));
+        $prefix = self::getToolset($className)->title ?? "";
+        if ($prefix === "") {
+            $prefix = self::getClassTitle($className);
+        }
         $method = Strings::replace(Strings::toSnakeCase($methodName), "_", " ");
         return $prefix . ": " . Strings::upperCaseFirst($method);
+    }
+
+    /**
+     * Returns the start of the names of the Tools of the given Class, like task for TaskMCP
+     * @param string $className
+     * @return string
+     */
+    public static function getClassPrefix(string $className): string {
+        $prefix = Strings::substringAfter($className, "\\");
+        return Strings::toSnakeCase(Strings::stripEnd($prefix, "MCP"));
+    }
+
+    /**
+     * Returns the start of the names of the Tools of a Toolset from its title, like pms_log
+     * @param string $title
+     * @return string
+     */
+    public static function getToolsetName(string $title): string {
+        $name = Strings::toLowerCase(Strings::trim($title));
+        return Strings::replacePattern($name, '/\s+/', "_");
+    }
+
+    /**
+     * Returns the start of the titles of the Tools of the given Class, like Task for TaskMCP
+     * @param string $className
+     * @return string
+     */
+    public static function getClassTitle(string $className): string {
+        $prefix = Strings::replace(self::getClassPrefix($className), "_", " ");
+        return Strings::upperCaseFirst($prefix);
+    }
+
+    /**
+     * Returns the Toolset of the given Class, if it has one
+     * @param string $className
+     * @return MCPToolset|null
+     */
+    private static function getToolset(string $className): ?MCPToolset {
+        if (!class_exists($className)) {
+            return null;
+        }
+        $reflection = new ReflectionClass($className);
+        $attribute  = $reflection->getAttributes(MCPToolset::class)[0] ?? null;
+        return $attribute?->newInstance();
     }
 
     /**
@@ -119,6 +170,14 @@ class MCPBuilder implements DiscoveryBuilder {
                 // An Assistant can not know what a Tool without a description is for
                 $requestParam = MCPSignature::getArguments($method);
                 if ($requestParam === null || MCPSignature::getDescription($method) === "") {
+                    continue;
+                }
+
+                // A param that the Request does not have is a mistake that would never be sent
+                $unknown = MCPSignature::getUnknownParams($method);
+                if (count($unknown) > 0) {
+                    $inputs = Strings::join($unknown, ", ");
+                    print("- Skipping the $name tool, as its Request has no $inputs\n");
                     continue;
                 }
 

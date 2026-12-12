@@ -272,8 +272,9 @@ class MCPServerTest extends TestCase {
         string $text,
         bool $isError,
         ?array $structured,
+        array $returns = [],
     ): void {
-        $result = MCPServer::getToolResult($response);
+        $result = MCPServer::getToolResult($response, $returns);
 
         $this->assertSame([[ "type" => "text", "text" => $text ]], $result["content"]);
         $this->assertSame($isError, $result["isError"]);
@@ -281,7 +282,7 @@ class MCPServerTest extends TestCase {
     }
 
     /**
-     * @return array<string,array{Response,string,bool,array<string,mixed>|null}>
+     * @return array<string,array{0:Response,1:string,2:bool,3:array<string,mixed>|null,4?:list<string>}>
      */
     public static function providerGetToolResult(): array {
         $data = [ "id" => 5, "name" => "Task" ];
@@ -312,6 +313,13 @@ class MCPServerTest extends TestCase {
                 [ "id" => 1 ],
             ],
             "an empty response" => [ Response::empty(), "", false, null ],
+            "only the returns"  => [
+                Response::data([ "total" => 2, "clients" => [ 1 ], "list" => [ 3 ] ]),
+                "{\n    \"list\": [\n        3\n    ],\n    \"total\": 2\n}",
+                false,
+                [ "list" => [ 3 ], "total" => 2 ],
+                [ "list", "total" ],
+            ],
         ];
     }
 }

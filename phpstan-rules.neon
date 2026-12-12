@@ -13,6 +13,8 @@ rules:
     - Framework\Analysis\Signal\ListenerReturnVoidRule
     - Framework\Analysis\Log\ActionSectionRule
     - Framework\Analysis\Log\SectionDuplicateRule
+    - Framework\Analysis\MCP\MCPToolDocRule
+    - Framework\Analysis\MCP\MCPToolsetRule
 
 services:
     -
@@ -21,6 +23,10 @@ services:
             - phpstan.collector
     -
         class: Framework\Analysis\Log\SectionNameCollector
+        tags:
+            - phpstan.collector
+    -
+        class: Framework\Analysis\MCP\MCPToolsetCollector
         tags:
             - phpstan.collector
     -

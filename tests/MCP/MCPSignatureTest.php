@@ -71,6 +71,31 @@ class TestSignatureTools {
     public static function unknown(Request $request, int $extra): void {
     }
 
+    /**
+     * Gets the Devices of a Player
+     * @param CredentialDeviceRequest $request
+     * @mcp-param playerID The Player of the Device
+     * @mcp-param provider
+     * @mcp-param amount
+     *
+     * @return void
+     * @mcp-return list  The Devices
+     * @mcp-return total
+     */
+    public static function getAll(CredentialDeviceRequest $request): void {
+    }
+
+    /**
+     * Gets a Device
+     * @param CredentialDeviceRequest $request
+     * @mcp-param deviceID Required. The Device
+     * @mcp-param missing  Not in the Request
+     * @mcp-param page
+     * @return void
+     */
+    public static function getOne(CredentialDeviceRequest $request): void {
+    }
+
     public static function other(object $value): void {
     }
 }
@@ -151,6 +176,22 @@ class MCPSignatureTest extends TestCase {
                 ],
                 "required"   => [ "provider" ],
             ] ],
+            "the named params"    => [ "getAll", [
+                "type"       => "object",
+                "properties" => (object)[
+                    "playerID" => [ "type" => "string", "description" => "The Player of the Device" ],
+                    "provider" => [ "type" => "string", "enum" => NotificationProvider::getNames() ],
+                    "amount"   => [ "type" => "integer", "description" => "The amount of each page" ],
+                ],
+            ] ],
+            "an unknown param"    => [ "getOne", [
+                "type"       => "object",
+                "properties" => (object)[
+                    "deviceID" => [ "type" => "string", "description" => "The Device" ],
+                    "page"     => [ "type" => "integer", "description" => "The page, starting at 0" ],
+                ],
+                "required"   => [ "deviceID" ],
+            ] ],
             "params of their own" => [ "typed", [
                 "type"       => "object",
                 "properties" => (object)[
@@ -178,6 +219,7 @@ class MCPSignatureTest extends TestCase {
             "none"              => [ "none", [] ],
             "an Enum"           => [ "getDevices", [ "provider" ] ],
             "of the params"     => [ "typed", [ "taskID" ] ],
+            "a Required param"  => [ "getOne", [ "deviceID" ] ],
         ];
     }
 
@@ -195,7 +237,41 @@ class MCPSignatureTest extends TestCase {
             "the doc comment" => [ "typed", "Moves a Task" ],
             "the attribute"   => [ "described", "The text of the attribute" ],
             "several lines"   => [ "longer", "Lists the Tasks, 50 at a time unless an amount is given" ],
+            "with the returns" => [ "getAll", "Gets the Devices of a Player\nReturns list: The Devices; total" ],
             "none"            => [ "none", "" ],
+        ];
+    }
+
+    #[DataProvider("providerGetUnknownParams")]
+    public function testGetUnknownParams(string $method, array $expected): void {
+        $reflection = new ReflectionMethod(TestSignatureTools::class, $method);
+        $this->assertSame($expected, MCPSignature::getUnknownParams($reflection));
+    }
+
+    /**
+     * @return array<string,array{string,list<string>}>
+     */
+    public static function providerGetUnknownParams(): array {
+        return [
+            "no params"      => [ "none", [] ],
+            "all are known"  => [ "getAll", [] ],
+            "one is unknown" => [ "getOne", [ "missing" ] ],
+        ];
+    }
+
+    #[DataProvider("providerGetReturns")]
+    public function testGetReturns(string $method, array $expected): void {
+        $reflection = new ReflectionMethod(TestSignatureTools::class, $method);
+        $this->assertSame($expected, MCPSignature::getReturns($reflection));
+    }
+
+    /**
+     * @return array<string,array{string,array<string,string>}>
+     */
+    public static function providerGetReturns(): array {
+        return [
+            "none"           => [ "getOne", [] ],
+            "with their text" => [ "getAll", [ "list" => "The Devices", "total" => "" ] ],
         ];
     }
 }

@@ -38,6 +38,9 @@ class MCPServer {
     public const MethodNotFound = -32601;
     public const InvalidParams  = -32602;
 
+    public const PageAmount = 50;
+    public const MaxAmount  = 100;
+
     private static string $path         = "/mcp";
     private static string $title        = "";
     private static string $description  = "";
@@ -332,12 +335,35 @@ class MCPServer {
             $text = Strings::join($invalid, "\n");
             return self::result($id, self::getContent($text, isError: true));
         }
+        // A page keeps the answer small, as a whole list is too much for an Assistant
+        $method = self::getMethod($name);
+        $schema = $method !== null ? MCPSignature::getInputSchema($method) : [];
+        if (isset(((array)($schema["properties"] ?? []))["amount"])) {
+            $amount = min($arguments->getInt("amount"), self::MaxAmount);
+            $arguments->set("amount", $amount < 1 ? self::PageAmount : $amount);
+        }
+
         try {
             $response = MCPTools::call($name, $arguments);
         } catch (Throwable $e) {
             return self::result($id, self::getContent($e->getMessage(), isError: true));
         }
-        return self::result($id, self::getToolResult($response));
+
+        $returns = $method !== null ? MCPSignature::getReturns($method) : [];
+        return self::result($id, self::getToolResult($response, array_keys($returns)));
+    }
+
+    /**
+     * Returns the Method of the given Tool, if it exists
+     * @param string $name
+     * @return ReflectionMethod|null
+     */
+    private static function getMethod(string $name): ?ReflectionMethod {
+        $handler = MCPTools::getHandlers()[$name] ?? null;
+        if ($handler === null) {
+            return null;
+        }
+        return new ReflectionMethod($handler[0], $handler[1]);
     }
 
     /**
@@ -411,10 +437,11 @@ class MCPServer {
 
     /**
      * Returns the result of a Tool from the Response of its Method
-     * @param Response $response
+     * @param Response     $response
+     * @param list<string> $returns  Optional. The keys of the data to keep, or none for all.
      * @return array<string,mixed>
      */
-    public static function getToolResult(Response $response): array {
+    public static function getToolResult(Response $response, array $returns = []): array {
         $data = new Dictionary($response->toArray());
 
         $errors = $data->getDict("errors");
@@ -443,6 +470,9 @@ class MCPServer {
             $texts[] = NLS::getString($success);
         }
         $value = $data->has("data") ? $data->get("data") : null;
+        if (is_array($value) && count($returns) > 0) {
+            $value = self::getReturned($value, $returns);
+        }
         if ($value !== null) {
             $texts[] = JSON::encode($value, asPretty: true);
         }
@@ -453,6 +483,22 @@ class MCPServer {
         $value = JSON::decodeAsArray(JSON::encode($value));
         if (count($value) > 0 && !array_is_list($value)) {
             $result["structuredContent"] = $value;
+        }
+        return $result;
+    }
+
+    /**
+     * Returns the given Data with only the given Keys, in their order
+     * @param array<mixed> $data
+     * @param list<string> $keys
+     * @return array<string,mixed>
+     */
+    private static function getReturned(array $data, array $keys): array {
+        $result = [];
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $data)) {
+                $result[$key] = $data[$key];
+            }
         }
         return $result;
     }

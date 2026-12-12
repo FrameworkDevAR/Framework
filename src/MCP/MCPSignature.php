@@ -20,7 +20,12 @@ class MCPSignature {
 
     public const ListPrefixes = [ "list", "search" ];
 
+    public const ParamTag  = "mcp-param";
+    public const ReturnTag = "mcp-return";
+    public const Required  = "Required.";
+
     private const ParamPattern = '/@param\s+(\S+)\s+\$(\w+)[ \t]*([^\n]*)/';
+    private const TagPattern   = '/@%s[ \t]+(\w+)[ \t]*([^\n]*)/';
 
 
 
@@ -159,10 +164,8 @@ class MCPSignature {
         $className = isset($params[0]) ? self::getRequestType($params[0]) : "";
         if ($className !== "") {
             if (is_subclass_of($className, SchemaRequest::class)) {
-                $properties = $className::getInputSchema();
-                if (Strings::startsWith($method->getName(), ...self::ListPrefixes)) {
-                    $properties += self::getListSchema();
-                }
+                $properties = self::getRequestSchema($method, $className);
+                $required   = self::getRequiredParams($method);
             }
             $params = array_slice($params, 1);
         }
@@ -189,6 +192,88 @@ class MCPSignature {
     }
 
     /**
+     * Returns the JSON Schema of the inputs of the Request of the given Tool
+     * @param ReflectionMethod            $method
+     * @param class-string<SchemaRequest> $className
+     * @return array<string,array<string,mixed>>
+     */
+    private static function getRequestSchema(ReflectionMethod $method, string $className): array {
+        $inputs = $className::getInputSchema();
+        $params = self::getDocTags($method, self::ParamTag);
+        if (count($params) === 0) {
+            if (Strings::startsWith($method->getName(), ...self::ListPrefixes)) {
+                $inputs += self::getListSchema();
+            }
+            return $inputs;
+        }
+
+        // The Request has the inputs of every Route of its Module, so a Tool that names its
+        // params only shows those, with their text, and the ones of the page take their own
+        $inputs += self::getListSchema();
+        $result  = [];
+        foreach ($params as $name => $text) {
+            if (!isset($inputs[$name])) {
+                continue;
+            }
+            $schema = $inputs[$name];
+            $text   = trim(Strings::stripStart($text, self::Required));
+            if ($text !== "") {
+                $schema["description"] = $text;
+            }
+            $result[$name] = $schema;
+        }
+        return $result;
+    }
+
+    /**
+     * Returns the params of the doc comment of the given Tool that start their text as Required
+     * @param ReflectionMethod $method
+     * @return list<string>
+     */
+    private static function getRequiredParams(ReflectionMethod $method): array {
+        // The inputs of a Request are optional, so the ones that are not say it like the
+        // params of a method say that they are optional
+        $result = [];
+        foreach (self::getDocTags($method, self::ParamTag) as $name => $text) {
+            if (Strings::startsWith($text, self::Required)) {
+                $result[] = $name;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Returns the params of the doc comment of the given Tool that its Request does not have
+     * @param ReflectionMethod $method
+     * @return list<string>
+     */
+    public static function getUnknownParams(ReflectionMethod $method): array {
+        $params    = $method->getParameters();
+        $className = isset($params[0]) ? self::getRequestType($params[0]) : "";
+        $inputs    = self::getListSchema();
+        if ($className !== "" && is_subclass_of($className, SchemaRequest::class)) {
+            $inputs += $className::getInputSchema();
+        }
+
+        $result = [];
+        foreach (array_keys(self::getDocTags($method, self::ParamTag)) as $name) {
+            if (!isset($inputs[$name])) {
+                $result[] = $name;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Returns the keys of the data that the given Tool answers, with their text, or none for all
+     * @param ReflectionMethod $method
+     * @return array<string,string>
+     */
+    public static function getReturns(ReflectionMethod $method): array {
+        return self::getDocTags($method, self::ReturnTag);
+    }
+
+    /**
      * Returns the Description of the given Tool, from its Attribute or its doc comment
      * @param ReflectionMethod $method
      * @return string
@@ -212,7 +297,17 @@ class MCPSignature {
                 $result[] = $text;
             }
         }
-        return Strings::join($result, " ");
+
+        // The Assistant reads what each key of the answer has, as the names can not say it all
+        $description = Strings::join($result, " ");
+        $returns     = [];
+        foreach (self::getReturns($method) as $key => $text) {
+            $returns[] = $text !== "" ? "$key: $text" : $key;
+        }
+        if ($description !== "" && count($returns) > 0) {
+            $description .= "\nReturns " . Strings::join($returns, "; ");
+        }
+        return $description;
     }
 
     /**
@@ -266,6 +361,25 @@ class MCPSignature {
             ],
             default => [ "type" => "string" ],
         };
+    }
+
+    /**
+     * Returns the name and the text of each of the given Tag of the doc comment of the given Method
+     * @param ReflectionMethod $method
+     * @param string           $tag
+     * @return array<string,string>
+     */
+    private static function getDocTags(ReflectionMethod $method, string $tag): array {
+        $comment = (string)$method->getDocComment();
+        $pattern = sprintf(self::TagPattern, preg_quote($tag, "/"));
+        $result  = [];
+        if (preg_match_all($pattern, $comment, $matches, PREG_SET_ORDER) === false) {
+            return $result;
+        }
+        foreach ($matches as $match) {
+            $result[$match[1] ?? ""] = trim($match[2] ?? "");
+        }
+        return $result;
     }
 
     /**
