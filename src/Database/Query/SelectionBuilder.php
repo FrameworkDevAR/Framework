@@ -48,9 +48,10 @@ class SelectionBuilder {
     /**
      * Adds the Fields to the Selects
      * @param bool $decrypted Optional.
+     * @param bool $forList   Optional. True to leave out the Fields that are not for a list.
      * @return SelectionBuilder
      */
-    public function addFields(bool $decrypted = false): SelectionBuilder {
+    public function addFields(bool $decrypted = false, bool $forList = false): SelectionBuilder {
         $masterKey = Config::getDbKey();
         $mainKey   = $this->schemaModel->tableName;
 
@@ -58,6 +59,10 @@ class SelectionBuilder {
             $this->builder->addSelect("$mainKey.{$this->schemaModel->idDbName}", as: "id");
         }
         foreach ($this->schemaModel->fields as $field) {
+            if ($forList && $field->notInList) {
+                continue;
+            }
+
             $fieldName = "$mainKey.{$field->name}";
             if ($decrypted && $field->type === FieldType::Encrypt) {
                 $this->builder->addSelect(

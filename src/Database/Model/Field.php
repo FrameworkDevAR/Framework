@@ -112,6 +112,10 @@ class Field {
     public string $hourInput = "";
 
 
+    // Indicates that the field is not selected for a list, as it is too big to have in each item.
+    public bool $notInList = false;
+
+
     /**
      * The Field Attribute
      * @param bool              $isID        Optional.
@@ -139,6 +143,7 @@ class Field {
      * @param DateType          $dateType    Optional.
      * @param string            $dateInput   Optional.
      * @param string            $hourInput   Optional.
+     * @param bool              $notInList   Optional.
      */
     public function __construct(
         bool $isID = false,
@@ -166,6 +171,7 @@ class Field {
         DateType $dateType = DateType::None,
         string $dateInput = "",
         string $hourInput = "",
+        bool $notInList = false,
     ) {
         $this->isID        = $isID;
         $this->notAutoInc  = $notAutoInc;
@@ -202,6 +208,9 @@ class Field {
         $this->dateType    = $dateType;
         $this->dateInput   = $dateInput;
         $this->hourInput   = $hourInput;
+
+        // List types
+        $this->notInList   = $notInList;
     }
 
 
@@ -229,6 +238,7 @@ class Field {
      * @param int       $decimals   Optional.
      * @param string    $filePath   Optional.
      * @param bool      $isStatus   Optional.
+     * @param bool      $notInList  Optional.
      * @return Field
      */
     public static function create(
@@ -244,6 +254,7 @@ class Field {
         int $decimals = 2,
         string $filePath = "",
         bool $isStatus = false,
+        bool $notInList = false,
     ): Field {
         $result = new self(
             isID:      $isID,
@@ -253,6 +264,7 @@ class Field {
             isSigned:  $isSigned,
             decimals:  $decimals,
             filePath:  $filePath,
+            notInList: $notInList,
         );
 
         $result->type       = $type;
@@ -505,6 +517,9 @@ class Field {
         }
         if ($this->filePath !== "") {
             $result["filePath"] = $this->filePath;
+        }
+        if ($this->notInList) {
+            $result["notInList"] = $this->notInList;
         }
         return $result;
     }

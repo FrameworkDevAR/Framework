@@ -405,21 +405,23 @@ class FieldTest extends TestCase {
 
     public function testTheBuildDataCarriesWhatIsNotTheDefault(): void {
         $field = Field::create(
-            name:     "crateID",
-            dbName:   "CRATE_ID",
-            type:     FieldType::Number,
-            isID:     true,
-            decimals: 3,
-            filePath: "crates",
+            name:      "crateID",
+            dbName:    "CRATE_ID",
+            type:      FieldType::Number,
+            isID:      true,
+            decimals:  3,
+            filePath:  "crates",
+            notInList: true,
         );
 
         $this->assertSame([
-            "name"     => "crateID",
-            "type"     => FieldType::Number,
-            "dbName"   => "CRATE_ID",
-            "isID"     => true,
-            "decimals" => 3,
-            "filePath" => "crates",
+            "name"      => "crateID",
+            "type"      => FieldType::Number,
+            "dbName"    => "CRATE_ID",
+            "isID"      => true,
+            "decimals"  => 3,
+            "filePath"  => "crates",
+            "notInList" => true,
         ], $field->toBuildData());
     }
 

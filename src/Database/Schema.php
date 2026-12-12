@@ -329,6 +329,7 @@ class Schema {
      * @param bool                 $decrypted          Optional.
      * @param bool                 $skipSubRequest     Optional.
      * @param list<string>         $withoutSubRequests Optional.
+     * @param bool                 $forList            Optional.
      * @return Dictionary
      */
     protected static function getSchemaEntities(
@@ -339,6 +340,7 @@ class Schema {
         bool $decrypted = false,
         bool $skipSubRequest = false,
         array $withoutSubRequests = [],
+        bool $forList = false,
     ): Dictionary {
         $query   = self::generateQuerySort($query, $sort, $selects);
         $request = self::requestSchemaData(
@@ -348,6 +350,7 @@ class Schema {
             $decrypted,
             $skipSubRequest,
             $withoutSubRequests,
+            $forList,
         );
         return $request;
     }
@@ -360,6 +363,7 @@ class Schema {
      * @param bool                 $decrypted          Optional.
      * @param bool                 $skipSubRequest     Optional.
      * @param list<string>         $withoutSubRequests Optional.
+     * @param bool                 $forList            Optional.
      * @return Dictionary
      */
     private static function requestSchemaData(
@@ -369,9 +373,10 @@ class Schema {
         bool $decrypted = false,
         bool $skipSubRequest = false,
         array $withoutSubRequests = [],
+        bool $forList = false,
     ): Dictionary {
         $request = SelectionBuilder::create(static::getModel(), $query)
-            ->addFields($decrypted)
+            ->addFields($decrypted, $forList)
             ->addExpressions()
             ->addSelects(Arrays::getValues($selects))
             ->addJoins($joins)

@@ -134,6 +134,25 @@ class SelectionTest extends TestCase {
         $this->assertStringContainsString("secretDecrypt", $this->sql($decrypted));
     }
 
+    public function testAFieldNotInListIsOnlyLeftOutOfAList(): void {
+        $model = $this->model();
+        foreach ($model->fields as $field) {
+            $field->notInList = $field->name === "code";
+        }
+
+        $item = SelectionBuilder::create($model, Query::select("products"));
+        $item->addFields();
+
+        $list = SelectionBuilder::create($model, Query::select("products"));
+        $list->addFields(forList: true);
+
+        $this->assertStringContainsString("product_code", $this->sql($item));
+        $this->assertStringNotContainsString("product_code", $this->sql($list));
+        $this->assertStringContainsString("product.name", $this->sql($list));
+        $this->assertTrue($model->hasNotInList());
+        $this->assertFalse($this->model()->hasNotInList());
+    }
+
     public function testAnExpressionIsSelectedUnderItsName(): void {
         $selection = SelectionBuilder::create($this->model(), Query::select("products"));
         $selection->addExpressions();

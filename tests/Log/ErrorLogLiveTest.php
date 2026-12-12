@@ -51,7 +51,9 @@ class ErrorLogLiveTest extends LiveTestCase {
     private function onlyOne(): LogErrorEntity {
         $list = ErrorLog::getList(new LogErrorRequest());
         $this->assertCount(1, $list);
-        return $list[0];
+
+        // The list leaves the backtrace out, so the Error is read on its own
+        return ErrorLog::getByID($list[0]->logID);
     }
 
 

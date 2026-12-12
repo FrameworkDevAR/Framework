@@ -42,7 +42,7 @@ class LogErrorModel {
     #[Field(isLongText: true)]
     public string $description = "";
 
-    #[Field(isLongText: true)]
+    #[Field(isLongText: true, notInList: true)]
     public string $backtrace = "";
 
     #[Field]

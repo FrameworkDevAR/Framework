@@ -55,6 +55,11 @@ class NotificationQueue extends NotificationQueueSchema {
 
         $query->createdTime->inPeriod($request);
         $query->notificationResult->in(NotificationResult::fromList($request->results));
+
+        // The Desktop always sorts the list, and the Assistant gets the last ones first
+        if ($request->orderBy === "") {
+            $query->notificationQueueID->orderByDesc();
+        }
         return $query;
     }
 

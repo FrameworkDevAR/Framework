@@ -572,7 +572,7 @@ class {{name}}Schema extends Schema {
         {{#parents}}
         $query->whereIf("{{fieldKey}}", Op::Equal, {{{fieldValueNull}}});
         {{/parents}}
-        $list = self::getSchemaEntities($query{{#hasRequest}}, sort: $request{{/hasRequest}});
+        $list = self::getSchemaEntities($query{{#hasRequest}}, sort: $request{{/hasRequest}}{{#hasNotInList}}, forList: true{{/hasNotInList}});
         return self::constructEntities($list);
     }
 

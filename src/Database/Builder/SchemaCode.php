@@ -116,6 +116,7 @@ class SchemaCode {
             "hasEditTimestamps"  => $schemaModel->canEdit && $schemaModel->hasTimestamps,
             "hasEditUsers"       => $schemaModel->canEdit && $schemaModel->hasUsers,
             "hasEncrypt"         => $schemaModel->hasEncrypt(),
+            "hasNotInList"       => $schemaModel->hasNotInList(),
             "canCreate"          => $schemaModel->canCreate,
             "canCreateValue"     => $schemaModel->canCreate ? "true" : "false",
             "canEdit"            => $schemaModel->canEdit,

@@ -417,6 +417,19 @@ class SchemaModel {
     }
 
     /**
+     * Returns true if there is a Field in the Model that is not selected for a list
+     * @return bool
+     */
+    public function hasNotInList(): bool {
+        foreach ($this->mainFields as $field) {
+            if ($field->notInList) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Returns true if there is an Encrypt Field in the Model
      * @return bool
      */

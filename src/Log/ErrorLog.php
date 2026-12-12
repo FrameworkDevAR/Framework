@@ -71,6 +71,11 @@ class ErrorLog extends LogErrorSchema {
         } elseif ($request->isResolved === "no") {
             $query->isResolved->isFalse();
         }
+
+        // The Desktop always sorts the list, and the Assistant gets the last ones first
+        if ($request->orderBy === "") {
+            $query->updatedTime->orderByDesc();
+        }
         return $query;
     }
 
