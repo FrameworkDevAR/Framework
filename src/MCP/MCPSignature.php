@@ -4,6 +4,7 @@ namespace Framework\MCP;
 use Framework\Builder\Builder;
 use Framework\Database\Type\SchemaRequest;
 use Framework\Date\Date;
+use Framework\MCP\MCPServer;
 use Framework\MCP\Attr\MCPTool;
 use Framework\Enum\Enum;
 use Framework\Utils\Arrays;
@@ -328,9 +329,11 @@ class MCPSignature {
      * @return array<string,array<string,string>>
      */
     public static function getListSchema(): array {
+        $amount = "The amount of each page, " . MCPServer::PageAmount . " by default and up to " .
+            MCPServer::MaxAmount;
         return [
             "page"     => [ "type" => "integer", "description" => "The page, starting at 0" ],
-            "amount"   => [ "type" => "integer", "description" => "The amount of each page" ],
+            "amount"   => [ "type" => "integer", "description" => $amount ],
             "orderBy"  => [ "type" => "string", "description" => "The field to sort by" ],
             "orderAsc" => [ "type" => "boolean", "description" => "True to sort ascending" ],
         ];

@@ -181,7 +181,7 @@ class MCPSignatureTest extends TestCase {
                 "properties" => (object)[
                     "playerID" => [ "type" => "string", "description" => "The Player of the Device" ],
                     "provider" => [ "type" => "string", "enum" => NotificationProvider::getNames() ],
-                    "amount"   => [ "type" => "integer", "description" => "The amount of each page" ],
+                    "amount"   => [ "type" => "integer", "description" => "The amount of each page, 50 by default and up to 100" ],
                 ],
             ] ],
             "an unknown param"    => [ "getOne", [
