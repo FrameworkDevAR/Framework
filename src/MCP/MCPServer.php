@@ -3,6 +3,7 @@ namespace Framework\MCP;
 
 use Framework\Application;
 use Framework\Auth\Auth;
+use Framework\Discovery\Attr\Route;
 use Framework\MCP\Attr\MCPTool;
 use Framework\MCP\MCPAuth;
 use Framework\MCP\MCPBuilder;
@@ -145,7 +146,9 @@ class MCPServer {
         // Only the Accesses with a Token of their own or a Credential that allowed an App
         // log in, never a session or another Token
         $token = Server::getAuthToken();
-        if (!Auth::validateToken($token) && !MCPAuth::login($token)) {
+        if (Auth::validateToken($token)) {
+            MCPAuth::setAssistant();
+        } elseif (!MCPAuth::login($token)) {
             header("WWW-Authenticate: " . MCPAuth::getAuthenticate());
             return Response::text("")->setStatusCode(401);
         }
@@ -241,9 +244,15 @@ class MCPServer {
      * @return bool
      */
     private static function canCall(string $name): bool {
-        // The Token of an Access is the one of the owner of the App, so it calls every Tool, and
-        // a Credential only calls the ones of its Access
-        return Auth::hasToken() || Auth::grant(MCPTools::getAccess($name));
+        // A Credential only calls the Tools of its Access
+        if (!Auth::hasToken()) {
+            return Auth::grant(MCPTools::getAccess($name));
+        }
+
+        // The Token of an Access is the one of the owner of the App, so it calls every Tool,
+        // except the Routes, which take the User from the login and have none with the Token
+        $method = self::getMethod($name);
+        return $method === null || count($method->getAttributes(Route::class)) === 0;
     }
 
     /**

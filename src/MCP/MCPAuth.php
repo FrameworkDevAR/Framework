@@ -34,7 +34,7 @@ class MCPAuth {
 
     private static string $access = "Admin";
 
-    private static bool $writesAsUser = false;
+    private static bool $isAssistant = false;
 
 
 
@@ -394,17 +394,26 @@ class MCPAuth {
 
         // A Credential that lost its Access since it allowed the App loses the App too
         Auth::setCredential($credential);
-        self::$writesAsUser = MCPApp::get($token->clientID)->writesAsUser;
+        self::$isAssistant = !MCPApp::get($token->clientID)->writesAsUser;
         return self::hasAccess();
     }
 
     /**
-     * Returns true unless the App of the Token that logged in writes as the user, so that what
-     * an assistant writes is shown as its own
+     * Sets that what follows is written by an assistant
+     * @return void
+     */
+    public static function setAssistant(): void {
+        self::$isAssistant = true;
+    }
+
+    /**
+     * Returns true if what follows is written by an assistant
      * @return bool
      */
     public static function isAssistant(): bool {
-        return !self::$writesAsUser;
+        // Only a call of the MCP is, and not one of an App that writes as the user, like Repo,
+        // so a request of the Desktop is shown as the user
+        return self::$isAssistant;
     }
 
     /**

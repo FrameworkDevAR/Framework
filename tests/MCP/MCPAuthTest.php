@@ -116,9 +116,11 @@ class MCPAuthTest extends TestCase {
         $this->assertSame(64, strlen(MCPAuth::hash("a-token")));
     }
 
-    public function testWithoutTheTokenOfAnAppItIsAnAssistant(): void {
-        // A call that did not log in with the Token of an App, like one with the Token of an
-        // Access, is taken as an assistant's, as only an App can say that it writes as the user
+    public function testOnlyACallOfTheMCPIsAnAssistant(): void {
+        // A request of the Desktop has nobody that writes for the user
+        $this->assertFalse(MCPAuth::isAssistant());
+
+        MCPAuth::setAssistant();
         $this->assertTrue(MCPAuth::isAssistant());
     }
 }
