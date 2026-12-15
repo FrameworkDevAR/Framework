@@ -245,9 +245,13 @@ class URL {
      */
     public static function toSlug(string $string): string {
         $result = Strings::toString($string);
+
+        // The separators become a dash, as the Slug the Dashboard makes, so "2026/2027" stays
+        // "2026-2027" instead of joining both years, which the sanitize would do by removing them
+        $result = Strings::replace($result, [ "·", "/", "_", ",", ":", ";" ], "-");
         $result = Strings::sanitize($result, lowercase: true, anal: true);
-        $result = Strings::replace($result, "---", "-");
-        $result = Strings::replace($result, "--", "-");
+        $result = Strings::replacePattern($result, "/-+/", "-");
+        $result = Strings::replacePattern($result, "/^-|-$/", "");
         return $result;
     }
 

@@ -293,6 +293,10 @@ class URLTest extends TestCase {
             "multiple spaces"    => [ "A  Slug !!", "a-slug" ],
             "simple word"        => [ "Simple", "simple" ],
             "empty string"       => [ "", "" ],
+            "slash separator"    => [ "Temporada Natación 2026/2027", "temporada-natacion-2026-2027" ],
+            "colon separator"    => [ "25-11-25: Pileta cerrada", "25-11-25-pileta-cerrada" ],
+            "other separators"   => [ "Uno_Dos, Tres;Cuatro·Cinco", "uno-dos-tres-cuatro-cinco" ],
+            "separator at ends"  => [ "/Nuevos libros:", "nuevos-libros" ],
         ];
     }
 
