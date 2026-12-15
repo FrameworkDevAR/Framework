@@ -254,6 +254,18 @@ $list-&gt;add(
 );
 
 $list-&gt;getSorted();   // or get() for the insertion order</code></pre>
+<p>The entry reads the file for its size, its date and its image. When the files are in another server, like
+with the <a href="#sftp">SFTP Storage</a>, the entry is made with what is already known and added as it is:</p>
+<pre><code class="language-php">$list-&gt;addItem(FileItem::create(
+    name:         $name,
+    path:         $path,
+    isDir:        false,
+    sourceUrl:    $sourceUrl,
+    thumbUrl:     $thumbUrl,
+    hasThumb:     true,
+    size:         $size,
+    modifiedTime: $time,
+));</code></pre>
 <p>Each entry becomes a <a class="src-link" href="https://github.com/FrameworkDevAR/Framework/blob/main/src/File/Type/FileItem.php" target="_blank" rel="noopener noreferrer"><code>FileItem</code></a>, which is the shape the front end renders. Besides the name
 and urls it carries the flags a file browser needs — <code>isDir</code>, <code>isImage</code>,
 <code>isPDF</code>, <code>isAudio</code>, <code>isDocument</code>, <code>isTransparent</code> and

@@ -175,6 +175,33 @@ class FileListTest extends TestCase {
         $this->assertSame("", $items[0]->thumb);
     }
 
+    public function testAddItemKeepsWhatIsKnown(): void {
+        $item = FileItem::create(
+            name:          "logo.png",
+            path:          "/brand/logo.png",
+            isDir:         false,
+            sourceUrl:     "/files/brand/logo.png",
+            thumbUrl:      "/thumbs/brand/logo.png",
+            hasThumb:      true,
+            isTransparent: true,
+            size:          2048,
+            modifiedTime:  1700000000,
+        );
+        $items = (new FileList())->addItem($item)->get();
+
+        $this->assertSame($item, $items[0]);
+        $this->assertTrue($items[0]->isImage);
+        $this->assertTrue($items[0]->isTransparent);
+        $this->assertFalse($items[0]->isFile);
+        $this->assertSame("/thumbs/brand/logo.png", $items[0]->thumb);
+        $this->assertSame(2048, $items[0]->size);
+        $this->assertSame(1700000000, $items[0]->modifiedTime);
+
+        $noThumb = FileItem::create("photo.jpg", "/photo.jpg", false, "/files/photo.jpg", "");
+        $this->assertFalse($noThumb->isImage);
+        $this->assertTrue($noThumb->isFile);
+    }
+
 
     #[DataProvider("providerAddBack")]
     public function testAddBack(string $path, array $expected): void {

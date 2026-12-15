@@ -46,6 +46,16 @@ class FileList {
     }
 
     /**
+     * Adds an Item that is already made
+     * @param FileItem $item
+     * @return FileList
+     */
+    public function addItem(FileItem $item): FileList {
+        $this->list[] = $item;
+        return $this;
+    }
+
+    /**
      * Adds the Go Back element
      * @param string $path
      * @return FileList
