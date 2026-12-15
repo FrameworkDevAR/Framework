@@ -37,11 +37,13 @@ class SFTPStorageTest extends TestCase {
         $this->assertSame("", SFTPStorage::readFile("files/a.txt"));
         $this->assertFalse(SFTPStorage::writeFile("files/a.txt", "text"));
         $this->assertFalse(SFTPStorage::uploadFile("files/a.txt", $local));
+        $this->assertFalse(SFTPStorage::writeAt("files/a.txt", $local, 0));
         $this->assertFalse(SFTPStorage::downloadFile("files/a.txt", $local));
         $this->assertFalse(SFTPStorage::moveFile("files/a.txt", "files/b.txt"));
         $this->assertFalse(SFTPStorage::copyFile("files/a.txt", "files/b.txt"));
         $this->assertFalse(SFTPStorage::deleteFile("files/a.txt"));
         $this->assertSame([], SFTPStorage::getAllInDir("files"));
+        $this->assertSame([], SFTPStorage::getEntriesInDir("files"));
         $this->assertSame([], SFTPStorage::getDirectoriesInDir("files"));
         $this->assertSame([], SFTPStorage::getFilesInDir("files"));
         $this->assertFalse(SFTPStorage::createDir("files/new"));

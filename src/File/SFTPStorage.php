@@ -14,6 +14,10 @@ use Throwable;
  */
 class SFTPStorage {
 
+    // The type that SFTP gives to a directory, as NET_SFTP_TYPE_DIRECTORY is only defined
+    // once phpseclib connects
+    private const DirectoryType = 2;
+
     private static ?SFTP $client = null;
     private static bool  $failed = false;
 
@@ -193,6 +197,30 @@ class SFTPStorage {
     }
 
     /**
+     * Writes the given local file in the given file, starting at the given byte
+     * @param string $path
+     * @param string $localPath
+     * @param int    $offset
+     * @return bool
+     */
+    public static function writeAt(string $path, string $localPath, int $offset): bool {
+        $remotePath = self::getPath($path);
+        $client     = self::connect();
+        if ($remotePath === "" || $offset < 0 || $client === null) {
+            return false;
+        }
+        if (!Storage::fileExists($localPath) || !$client->is_file($remotePath)) {
+            return false;
+        }
+
+        // What is after the byte is replaced, like a block that is written again
+        if (!$client->truncate($remotePath, $offset)) {
+            return false;
+        }
+        return $client->put($remotePath, $localPath, SFTP::SOURCE_LOCAL_FILE, $offset);
+    }
+
+    /**
      * Downloads the given file to the given local path
      * @param string $path
      * @param string $localPath
@@ -332,6 +360,41 @@ class SFTPStorage {
         foreach (self::scanPath($path) as $name) {
             $result[] = Storage::parsePath($path, $name);
         }
+        return $result;
+    }
+
+    /**
+     * Returns the name, the type, the size and the modified time of what is inside the given path
+     * @param string $path
+     * @return list<array{name:string,isDir:bool,size:int,time:int}>
+     */
+    public static function getEntriesInDir(string $path): array {
+        $remotePath = self::getPath($path);
+        $client     = self::connect();
+        if ($remotePath === "" || $client === null || !$client->is_dir($remotePath)) {
+            return [];
+        }
+
+        // The whole directory comes in one call, instead of one for each file
+        $list = $client->rawlist($remotePath);
+        if (!is_array($list)) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($list as $name => $attributes) {
+            $name = (string)$name;
+            if ($name === "." || $name === ".." || !is_array($attributes)) {
+                continue;
+            }
+            $result[] = [
+                "name"  => $name,
+                "isDir" => ($attributes["type"] ?? 0) === self::DirectoryType,
+                "size"  => is_int($attributes["size"] ?? null) ? $attributes["size"] : 0,
+                "time"  => is_int($attributes["mtime"] ?? null) ? $attributes["mtime"] : 0,
+            ];
+        }
+        usort($result, fn(array $a, array $b) => strcmp($a["name"], $b["name"]));
         return $result;
     }
 

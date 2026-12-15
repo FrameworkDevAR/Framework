@@ -79,6 +79,22 @@ class SFTPStorageLiveTest extends TestCase {
         $this->assertFalse(SFTPStorage::uploadFile("{$this->base}/up/none.bin", "{$this->local}/none"));
     }
 
+    public function testWritesABlockAtAByte(): void {
+        $block = "{$this->local}/block.txt";
+        $path  = "{$this->base}/blocks.txt";
+        SFTPStorage::writeFile($path, "first-old-tail");
+
+        file_put_contents($block, "second");
+        $this->assertTrue(SFTPStorage::writeAt($path, $block, 6));
+        $this->assertSame("first-second", SFTPStorage::readFile($path));
+
+        $this->assertTrue(SFTPStorage::writeAt($path, $block, 12));
+        $this->assertSame("first-secondsecond", SFTPStorage::readFile($path));
+
+        $this->assertFalse(SFTPStorage::writeAt("{$this->base}/none.txt", $block, 0));
+        $this->assertFalse(SFTPStorage::writeAt($path, $block, -1));
+    }
+
     public function testMovesAndCopiesReplacingTheTarget(): void {
         SFTPStorage::writeFile("{$this->base}/from.txt", "new");
         SFTPStorage::writeFile("{$this->base}/to/target.txt", "old");
@@ -107,6 +123,12 @@ class SFTPStorageLiveTest extends TestCase {
         $this->assertSame([ "$list/a.txt", "$list/b.txt", "$list/empty", "$list/sub" ], SFTPStorage::getAllInDir($list));
         $this->assertSame([ "$list/empty", "$list/sub" ], SFTPStorage::getDirectoriesInDir($list));
         $this->assertSame([ "$list/a.txt", "$list/b.txt", "$list/sub/c.txt" ], SFTPStorage::getFilesInDir($list, recursive: true));
+
+        $entries = SFTPStorage::getEntriesInDir($list);
+        $this->assertSame([ "a.txt", "b.txt", "empty", "sub" ], array_column($entries, "name"));
+        $this->assertSame([ false, false, true, true ], array_column($entries, "isDir"));
+        $this->assertGreaterThan(0, $entries[0]["time"]);
+        $this->assertSame(1, $entries[0]["size"]);
 
         $this->assertTrue(SFTPStorage::emptyDir("$list/sub"));
         $this->assertSame([], SFTPStorage::getFilesInDir("$list/sub"));

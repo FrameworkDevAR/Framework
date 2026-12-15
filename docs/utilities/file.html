@@ -105,7 +105,9 @@ user sees, and the directories of a file are created when it is written:</p>
 SFTPStorage::writeFile(&quot;files/7/notes.txt&quot;, &quot;contents&quot;);
 SFTPStorage::uploadFile(&quot;files/7/photo.png&quot;, $localPath);
 SFTPStorage::downloadFile(&quot;files/7/photo.png&quot;, $localPath);
+SFTPStorage::writeAt(&quot;files/7/export.csv&quot;, $blockPath, $offset);  // replaces what is after the byte
 SFTPStorage::readFile(&quot;files/7/notes.txt&quot;);
+SFTPStorage::getEntriesInDir(&quot;files/7&quot;);  // name, isDir and time of each, in one call
 
 SFTPStorage::moveFile($from, $to);    // replaces what is there
 SFTPStorage::copyFile($from, $to);    // through a local temp file
