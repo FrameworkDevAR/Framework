@@ -2,6 +2,7 @@
 namespace Framework\Log;
 
 use Framework\Application;
+use Framework\Database\Database;
 use Framework\Database\Query\Assign;
 use Framework\System\Config;
 use Framework\Log\Schema\LogSocketSchema;
@@ -16,6 +17,11 @@ use Framework\Utils\Strings;
  * The Socket Log
  */
 class SocketLog extends LogSocketSchema {
+
+    private const LockName    = "socket-log";
+    private const LockSeconds = 2;
+
+
 
     /**
      * Creates the List Query
@@ -57,6 +63,11 @@ class SocketLog extends LogSocketSchema {
         $minute = $time - $time % 60;
         $error  = Strings::makeShort($error, 250);
 
+        // The failures come several at once, so without the lock each one would miss the row the
+        // others are adding and add its own. One that waits too long is still counted
+        $db = Database::getInstance();
+        $db->getData("SELECT GET_LOCK(?, ?) AS isLocked", [ self::LockName, self::LockSeconds ]);
+
         $query = new LogSocketQuery();
         $query->minute->equal($minute);
         $query->environment->equal(Application::getEnvironment());
@@ -72,6 +83,8 @@ class SocketLog extends LogSocketSchema {
                 isResolved:  false,
             );
         }
+
+        $db->execute("DO RELEASE_LOCK(?)", [ self::LockName ]);
     }
 
     /**

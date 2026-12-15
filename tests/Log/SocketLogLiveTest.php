@@ -44,6 +44,13 @@ class SocketLogLiveTest extends LiveTestCase {
         $this->assertLessThanOrEqual(2, count($amounts));
     }
 
+    public function testTheLockIsFreedAfterAFailure(): void {
+        SocketLog::add("first");
+
+        $data = $this->db()->getData("SELECT IS_FREE_LOCK('socket-log') AS isFree");
+        $this->assertSame(1, $data->getFirst()->getInt("isFree"));
+    }
+
     public function testTheLastErrorIsKept(): void {
         SocketLog::add("first");
         SocketLog::add("second");
