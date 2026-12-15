@@ -165,6 +165,11 @@ class MCPBuilderTest extends TestCase {
         $this->assertSame("Ticket", MCPBuilder::getClassTitle("App\\Support\\TicketMCP"));
     }
 
+    public function testTheToolsetNameComesFromItsTitle(): void {
+        $this->assertSame("pms_log", MCPBuilder::getToolsetName("PMS Log"));
+        $this->assertSame("error_log", MCPBuilder::getToolsetName("  Error   log "));
+    }
+
 
     #[DataProvider("providerGetToolTitle")]
     public function testGetToolTitle(string $className, string $methodName, string $expected): void {
