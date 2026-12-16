@@ -141,6 +141,7 @@ class MediaFile {
      * @param int    $start     Optional.
      * @param int    $amount    Optional.
      * @param string $selected  Optional.
+     * @param string $search    Optional.
      * @return array{list:list<FileItem>,path:string,total:int,hasMore:bool}
      */
     public static function getList(
@@ -151,26 +152,24 @@ class MediaFile {
         int $start = 0,
         int $amount = 0,
         string $selected = "",
+        string $search = "",
     ): array {
-        $path   = $path !== "" && self::exists($basePath, $path) ? $path : "";
-        $source = self::getPath($basePath, $path);
-        $files  = Storage::getAllInDir($source);
-        $source = Storage::addLastSlash($source);
-        $isTime = $sort === "time";
+        $path    = $path !== "" && self::exists($basePath, $path) ? $path : "";
+        $source  = self::getPath($basePath, $path);
+        $isTime  = $sort === "time";
+        $search  = Strings::trim($search);
+        $entries = [];
+
+        // A search looks in the Directory and in the ones inside it, so the name of each
+        // Entry is its path from the Directory
+        if ($search !== "") {
+            self::findEntries($entries, $source, "", $mediaType, $search, $isTime);
+        } else {
+            self::addEntries($entries, $source, "", $mediaType, "", $isTime);
+        }
 
         // The Items are sorted with their names before they are made, as making one reads
         // the File, so only the ones of the page are made
-        $entries = [];
-        foreach ($files as $file) {
-            $fileName = Strings::replace($file, $source, "");
-            if (MediaType::isValid($mediaType, $file, $fileName)) {
-                $entries[] = [
-                    "name"  => $fileName,
-                    "isDir" => FileType::isDir($file),
-                    "time"  => $isTime ? Storage::getModifiedTime($file) : 0,
-                ];
-            }
-        }
         $entries = Arrays::sortList($entries, function (array $a, array $b) use ($isTime) {
             if ($a["isDir"] !== $b["isDir"]) {
                 return $a["isDir"] ? -1 : 1;
@@ -178,7 +177,9 @@ class MediaFile {
             if ($isTime && $a["time"] !== $b["time"]) {
                 return $b["time"] <=> $a["time"];
             }
-            return strnatcasecmp($a["name"], $b["name"]);
+            $nameA = Storage::getBaseName($a["name"]);
+            $nameB = Storage::getBaseName($b["name"]);
+            return strnatcasecmp($nameA, $nameB);
         });
 
         // The page grows in whole pages until it has the selected Item, so it can be shown
@@ -195,13 +196,13 @@ class MediaFile {
         }
 
         $list = new FileList();
-        if ($start === 0 && $path !== "" && $path !== "/") {
+        if ($start === 0 && $search === "" && $path !== "" && $path !== "/") {
             $list->addBack($path);
         }
         foreach ($entries as $entry) {
             $fileName = $entry["name"];
             $list->add(
-                name       : $fileName,
+                name       : Storage::getBaseName($fileName),
                 path       : Storage::parsePath($path, $fileName),
                 isDir      : $entry["isDir"],
                 sourcePath : self::getPath($basePath, $path, $fileName),
@@ -217,6 +218,77 @@ class MediaFile {
             "total"   => $total,
             "hasMore" => $amount > 0 && $start + count($entries) < $total,
         ];
+    }
+
+    /**
+     * Adds the Entries of the given Directory that match, and returns its Directories
+     * @param list<array{name:string,isDir:bool,time:int}> $entries
+     * @param string                                       $source
+     * @param string                                       $relPath
+     * @param string                                       $mediaType
+     * @param string                                       $search
+     * @param bool                                         $isTime
+     * @return list<string>
+     */
+    private static function addEntries(
+        array &$entries,
+        string $source,
+        string $relPath,
+        string $mediaType,
+        string $search,
+        bool $isTime,
+    ): array {
+        $directories = [];
+        $prefix      = Storage::addLastSlash($source);
+        foreach (Storage::getAllInDir($source) as $file) {
+            $fileName = Strings::replace($file, $prefix, "");
+            $isDir    = FileType::isDir($file);
+            if ($isDir) {
+                $directories[] = $fileName;
+            }
+            if ($search !== "" && !Strings::contains($fileName, $search, caseInsensitive: true)) {
+                continue;
+            }
+            if (MediaType::isValid($mediaType, $file, $fileName)) {
+                $entries[] = [
+                    "name"  => $relPath !== "" ? "$relPath/$fileName" : $fileName,
+                    "isDir" => $isDir,
+                    "time"  => $isTime ? Storage::getModifiedTime($file) : 0,
+                ];
+            }
+        }
+        return $directories;
+    }
+
+    /**
+     * Adds the Entries of the given Directory and the ones inside it that match the search
+     * @param list<array{name:string,isDir:bool,time:int}> $entries
+     * @param string                                       $source
+     * @param string                                       $relPath
+     * @param string                                       $mediaType
+     * @param string                                       $search
+     * @param bool                                         $isTime
+     * @return void
+     */
+    private static function findEntries(
+        array &$entries,
+        string $source,
+        string $relPath,
+        string $mediaType,
+        string $search,
+        bool $isTime,
+    ): void {
+        $directories = self::addEntries($entries, $source, $relPath, $mediaType, $search, $isTime);
+        foreach ($directories as $directory) {
+            self::findEntries(
+                $entries,
+                Storage::parsePath($source, $directory),
+                $relPath !== "" ? "$relPath/$directory" : $directory,
+                $mediaType,
+                $search,
+                $isTime,
+            );
+        }
     }
 
     /**

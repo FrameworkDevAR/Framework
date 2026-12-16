@@ -268,6 +268,41 @@ class MediaFileTest extends TestCase {
         ];
     }
 
+    /**
+     * A search finds the Items of the Directory and of the ones inside it, without the Back
+     * @param string       $path
+     * @param string       $search
+     * @param list<string> $expectedNames
+     * @param list<string> $expectedPaths
+     * @return void
+     */
+    #[DataProvider("providerGetListSearch")]
+    public function testGetListSearch(
+        string $path,
+        string $search,
+        array $expectedNames,
+        array $expectedPaths,
+    ): void {
+        $result = MediaFile::getList(MediaType::Any, $path, "library", search: $search);
+        $names  = array_map(fn($item) => $item->name, $result["list"]);
+        $paths  = array_map(fn($item) => $item->path, $result["list"]);
+
+        $this->assertSame($expectedNames, $names);
+        $this->assertSame($expectedPaths, $paths);
+        $this->assertSame(count($expectedNames), $result["total"]);
+    }
+
+    public static function providerGetListSearch(): array {
+        return [
+            "in subdirectory" => [ "", "cover", [ "cover.png" ], [ "/album/cover.png" ] ],
+            "ignores case"    => [ "", "PHOTO", [ "photo.png" ], [ "/photo.png" ] ],
+            "directories"     => [ "", "alb", [ "album" ], [ "/album" ] ],
+            "several"         => [ "", ".png", [ "cover.png", "photo.png" ], [ "/album/cover.png", "/photo.png" ] ],
+            "without back"    => [ "/album", "cov", [ "cover.png" ], [ "/album/cover.png" ] ],
+            "no results"      => [ "", "missing", [], [] ],
+        ];
+    }
+
     public function testGetListTotal(): void {
         $result = MediaFile::getList(MediaType::Any, "", "library", amount: 1);
         $this->assertSame(3, $result["total"]);
