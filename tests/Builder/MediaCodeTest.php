@@ -141,12 +141,16 @@ class MediaCodeTest extends TestCase {
      * @return string
      */
     private function codeFor(FieldType $type, bool $jsonFiles = false): string {
-        $fields  = MediaCode::getFields([ $this->modelWithFile($type, jsonFiles: $jsonFiles) ]);
-        $hasText = false;
-        $hasJSON = false;
+        $fields   = MediaCode::getFields([ $this->modelWithFile($type, jsonFiles: $jsonFiles) ]);
+        $hasText  = false;
+        $hasWhole = false;
+        $hasJSON  = false;
         foreach ($fields as $field) {
             if ($field["isReplace"]) {
                 $hasText = true;
+            }
+            if ($field["isWhole"]) {
+                $hasWhole = true;
             }
             if ($field["isJSON"]) {
                 $hasJSON = true;
@@ -158,6 +162,7 @@ class MediaCodeTest extends TestCase {
             "hasFields"  => count($fields) > 0,
             "hasReplace" => true,
             "hasText"    => $hasText,
+            "hasWhole"   => $hasWhole,
             "hasJSON"    => $hasJSON,
             "total"      => count($fields),
         ]);
@@ -204,6 +209,55 @@ class MediaCodeTest extends TestCase {
         $this->assertStringNotContainsString("Op::Like", $code);
     }
 
+    public function testAPathInsideTheHtmlOfAJsonIsReplaced(): void {
+        // The quotes of the html are escaped in the JSON, so the Path ends with a backslash
+        $code = $this->codeFor(FieldType::JSON);
+
+        $this->assertStringContainsString(
+            '$result[] = [ "\"$oldText\\\\\"", "\"$newText\\\\\"" ];',
+            $code,
+        );
+    }
+
+    /**
+     * A file field, and whether its whole value can be a Path besides naming one inside
+     * @param FieldType $type
+     * @param bool      $jsonFiles
+     * @param bool      $expected
+     * @return void
+     */
+    #[DataProvider("providerWholeFields")]
+    public function testATextCanBeJustThePath(
+        FieldType $type,
+        bool $jsonFiles,
+        bool $expected,
+    ): void {
+        $fields = MediaCode::getFields([ $this->modelWithFile($type, jsonFiles: $jsonFiles) ]);
+        $code   = $this->codeFor($type, jsonFiles: $jsonFiles);
+
+        // The File and the ones of a Directory, when it is replaced and when it is removed,
+        // and only in a text that ends like a File, so a written one is left as it is
+        $this->assertSame($expected, $fields[0]["isWhole"]);
+        $this->assertSame(
+            $expected ? 4 : 0,
+            substr_count($code, '->where(Exp::create("`image` $isPath"))'),
+        );
+        $this->assertSame($expected ? 2 : 0, substr_count($code, "\$isPath = \"REGEXP"));
+    }
+
+    /**
+     * @return array<string,array{FieldType,bool,bool}>
+     */
+    public static function providerWholeFields(): array {
+        return [
+            "a string column"    => [ FieldType::String, false, false ],
+            "a text column"      => [ FieldType::Text, false, true ],
+            "a long text column" => [ FieldType::LongText, false, true ],
+            "a json column"      => [ FieldType::JSON, false, false ],
+            "text holding files" => [ FieldType::Text, true, false ],
+        ];
+    }
+
     public function testTheRowsAreTheOnesOfTheOwner(): void {
         // Each ID has its own Media, with the same Paths as the others, so a Path only
         // changes in the rows of the ID that the File is in
@@ -227,6 +281,7 @@ class MediaCodeTest extends TestCase {
             "hasFields"  => true,
             "hasReplace" => true,
             "hasText"    => true,
+            "hasWhole"   => false,
             "hasJSON"    => false,
             "total"      => 1,
         ]);

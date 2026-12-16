@@ -17,6 +17,7 @@ use Framework\Utils\Strings;
  *   fieldName:  string,
  *   isSet:      bool,
  *   isReplace:  bool,
+ *   isWhole:    bool,
  *   isJSON:     bool,
  *   hasOwner:   bool,
  *   ownerWhere: string,
@@ -33,6 +34,7 @@ class MediaCode implements DiscoveryBuilder {
         $fields     = self::getFields(SchemaFactory::getData());
         $hasReplace = false;
         $hasText    = false;
+        $hasWhole   = false;
         $hasJSON    = false;
 
         foreach ($fields as $field) {
@@ -41,6 +43,9 @@ class MediaCode implements DiscoveryBuilder {
             }
             if ($field["isReplace"]) {
                 $hasText = true;
+            }
+            if ($field["isWhole"]) {
+                $hasWhole = true;
             }
             if ($field["isJSON"]) {
                 $hasJSON = true;
@@ -53,6 +58,7 @@ class MediaCode implements DiscoveryBuilder {
             "hasFields"  => count($fields) > 0,
             "hasReplace" => $hasReplace,
             "hasText"    => $hasText,
+            "hasWhole"   => $hasWhole,
             "hasJSON"    => $hasJSON,
             "total"      => count($fields),
         ]);
@@ -85,6 +91,9 @@ class MediaCode implements DiscoveryBuilder {
                     $isReplace = false;
                 }
 
+                // A text can also be just the path, which a JSON never is
+                $isWhole = $isReplace && $field->type !== FieldType::JSON;
+
                 $ownerWhere = self::getOwnerWhere($schemaModel, $field->fileOwner);
                 $result[]   = [
                     "name"       => $schemaModel->name,
@@ -93,6 +102,7 @@ class MediaCode implements DiscoveryBuilder {
                     "fieldName"  => $field->name,
                     "isSet"      => !$isReplace && !$isJSON,
                     "isReplace"  => $isReplace,
+                    "isWhole"    => $isWhole,
                     "isJSON"     => $isJSON,
                     "hasOwner"   => $ownerWhere !== "",
                     "ownerWhere" => $ownerWhere,

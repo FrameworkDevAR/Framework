@@ -62,6 +62,12 @@ class MediaSchema {
         $newDir = "$new/";
         $length = Strings::length($oldDir);
     {{/hasFields}}
+    {{#hasWhole}}
+
+        // A text can also be just a Path, and only one that ends with an extension is taken as
+        // such, as any other text could start like a Directory
+        $isPath = "REGEXP '^[^<>\\n]+[.][A-Za-z0-9]+$'";
+    {{/hasWhole}}
     {{#fields}}
 
         // Replace the File Path in {{name}}.{{fieldName}}
@@ -91,6 +97,24 @@ class MediaSchema {
                 {{/hasOwner}}
                 ->execute();
         }
+        {{#isWhole}}
+        Query::update("{{tableName}}")
+            ->set("{{fieldName}}", $new)
+            ->where("{{fieldName}}", Op::Equal, $old)
+            ->where(Exp::create("`{{fieldName}}` $isPath"))
+            {{#hasOwner}}
+            ->where(Exp::create("{{ownerWhere}}", $id), condition: $id > 0)
+            {{/hasOwner}}
+            ->execute();
+        Query::update("{{tableName}}")
+            ->set("{{fieldName}}", Assign::replacePrefix($oldDir, $newDir))
+            ->where(Exp::create("LEFT(`{{fieldName}}`, ?)", $length), Op::Equal, $oldDir, caseSensitive: true)
+            ->where(Exp::create("`{{fieldName}}` $isPath"))
+            {{#hasOwner}}
+            ->where(Exp::create("{{ownerWhere}}", $id), condition: $id > 0)
+            {{/hasOwner}}
+            ->execute();
+        {{/isWhole}}
         {{/isReplace}}
         {{#isJSON}}
         Query::update("{{tableName}}")
@@ -117,6 +141,12 @@ class MediaSchema {
         $oldDir = "$old/";
         $length = Strings::length($oldDir);
     {{/hasFields}}
+    {{#hasWhole}}
+
+        // A text can also be just a Path, and only one that ends with an extension is taken as
+        // such, as any other text could start like a Directory
+        $isPath = "REGEXP '^[^<>\\n]+[.][A-Za-z0-9]+$'";
+    {{/hasWhole}}
     {{#fields}}
 
         // Remove the File Path in {{name}}.{{fieldName}}
@@ -146,6 +176,24 @@ class MediaSchema {
                 {{/hasOwner}}
                 ->execute();
         }
+        {{#isWhole}}
+        Query::update("{{tableName}}")
+            ->set("{{fieldName}}", "")
+            ->where("{{fieldName}}", Op::Equal, $old)
+            ->where(Exp::create("`{{fieldName}}` $isPath"))
+            {{#hasOwner}}
+            ->where(Exp::create("{{ownerWhere}}", $id), condition: $id > 0)
+            {{/hasOwner}}
+            ->execute();
+        Query::update("{{tableName}}")
+            ->set("{{fieldName}}", "")
+            ->where(Exp::create("LEFT(`{{fieldName}}`, ?)", $length), Op::Equal, $oldDir, caseSensitive: true)
+            ->where(Exp::create("`{{fieldName}}` $isPath"))
+            {{#hasOwner}}
+            ->where(Exp::create("{{ownerWhere}}", $id), condition: $id > 0)
+            {{/hasOwner}}
+            ->execute();
+        {{/isWhole}}
         {{/isReplace}}
         {{#isJSON}}
         Query::update("{{tableName}}")
@@ -176,6 +224,10 @@ class MediaSchema {
             $oldText = Strings::replace($old, "/", $slash);
             $newText = Strings::replace($new, "/", $slash);
             $result[] = [ "\"$oldText\"", "\"$newText\"" ];
+
+            // The html inside a JSON has its quotes escaped, where the one that closes the
+            // Path is the one that does not match above
+            $result[] = [ "\"$oldText\\\"", "\"$newText\\\"" ];
 
             // A Path can be a Directory, so the Files inside it change too
             if ($withDir) {
