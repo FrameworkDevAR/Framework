@@ -44,7 +44,8 @@ class EmailQueueLiveTest extends LiveTestCase {
         $this->setConfig("EMAIL_ACTIVE", false);
         Email::setSender();
         TestEmailSender::reset();
-        TestEmail::$version = 0;
+        TestEmail::$version    = 0;
+        TestEmail::$withLayout = true;
     }
 
     /**
@@ -125,6 +126,25 @@ class EmailQueueLiveTest extends LiveTestCase {
             "with a version the content is sent"      => [ 2, true, "Edited John" ],
             "with no content the class is sent"       => [ 2, false, "Hello John" ],
             "with no version the content is not used" => [ 0, true, "Hello John" ],
+        ];
+    }
+
+    #[DataProvider("providerLayouts")]
+    public function testAMessageIsQueuedWithItsLayout(bool $withLayout): void {
+        TestEmail::$withLayout = $withLayout;
+        $this->assertTrue(TestEmail::send(self::SendTo, "en", "John"));
+
+        $this->assertSame(!$withLayout, EmailQueue::getAllUnsent()[0]->withoutLayout);
+    }
+
+    /**
+     * Whether an email goes out in the layout of the template
+     * @return array<string,array{bool}>
+     */
+    public static function providerLayouts(): array {
+        return [
+            "with the layout"    => [ true ],
+            "without the layout" => [ false ],
         ];
     }
 
@@ -210,6 +230,20 @@ class EmailQueueLiveTest extends LiveTestCase {
             EmailQueue::getByID($email->id)->emailResult,
         );
         $this->assertSame(self::SendTo, TestEmailSender::getLast()["toEmail"]);
+    }
+
+    #[DataProvider("providerLayouts")]
+    public function testAnEmailGoesOutInItsLayout(bool $withLayout): void {
+        $this->setConfig("EMAIL_ACTIVE", true);
+        Email::setSender(TestEmailSender::class);
+        EmailQueue::addEmail(EmailCode::Test, self::SendTo, "A subject", "A message", withoutLayout: !$withLayout);
+
+        EmailQueue::send(EmailQueue::getAllUnsent()[0], sendAlways: true);
+
+        // The layout of this repository is an HTML table, which an email without it never has
+        $body = TestEmailSender::getLast()["body"];
+        $this->assertStringContainsString("A message", $body);
+        $this->assertSame($withLayout, str_contains($body, "<table"));
     }
 
     public function testASendToNobodyHasNoEmails(): void {

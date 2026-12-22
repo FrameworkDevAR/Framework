@@ -332,6 +332,10 @@ replaces one by writing a file with the same name in its own <code>data/email</c
         <tr><td><code>{{&lt; Card}}</code></td><td>A bordered box around its <code>{{$content}}</code> block.</td></tr>
     </tbody>
 </table>
+<p>Every email goes out inside the shared <a href="#templates">HTML template</a>. One that brings its whole layout,
+like an email with the logo of a client instead of the one of the app, sets
+<code>public static bool $withLayout = false</code>, and the queue keeps it with the email, so it is sent as it was
+rendered.</p>
 <p>The <a href="../core/build.html">build</a> adds the code of every class to the <code>EmailCode</code> enum, and
 <code>EmailCode::getMessages()</code> returns the classes by their code. The
 <a href="../features/phpstan.html#rules-emails">PHPStan rules</a> check that every Email has a <code>$description</code>, a
@@ -370,7 +374,8 @@ HTML, with a paragraph for each empty line and a break for each line, and the ed
 sent inline.</p>
 
 <h2 id="templates">The HTML template</h2>
-<p>Unless you pass <code>withoutTemplate</code>, every message is wrapped in one shared HTML template, so all mail
+<p>Unless you pass <code>withoutTemplate</code>, or the email class sets <code>$withLayout</code> to false, every
+message is wrapped in one shared HTML template, so all mail
 carries the same branded shell. <code>send()</code> loads the file named by <code>EMAIL_TEMPLATE</code>, renders it
 with <a href="../core/build.html#templates">Mustache</a>, and drops your message into it — you write only the body (plain
 text or HTML), and the template supplies the header, logo and footer around it.</p>

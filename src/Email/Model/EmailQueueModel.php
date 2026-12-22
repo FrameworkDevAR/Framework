@@ -45,6 +45,9 @@ class EmailQueueModel {
     public string $replyTo = "";
 
     #[Field]
+    public bool $withoutLayout = false;
+
+    #[Field]
     public EmailResult $emailResult = EmailResult::None;
 
     #[Field, Requested]

@@ -30,6 +30,8 @@ abstract class EmailMessage {
 
     public static bool $sendNow = false;
 
+    public static bool $withLayout = true;
+
     /** @var array<string,string> */
     #[MustOverride]
     public static array $subject = [];
@@ -123,13 +125,14 @@ abstract class EmailMessage {
         }
 
         return EmailQueue::addEmail(
-            emailCode: static::getCode(),
-            sendTo:    $sendTo,
-            subject:   self::renderSubject($subject, $data),
-            message:   self::renderBody($subject, $body, $data),
-            sendNow:   static::$sendNow,
-            dataID:    $dataID,
-            replyTo:   $content->replyTo,
+            emailCode:     static::getCode(),
+            sendTo:        $sendTo,
+            subject:       self::renderSubject($subject, $data),
+            message:       self::renderBody($subject, $body, $data),
+            sendNow:       static::$sendNow,
+            dataID:        $dataID,
+            replyTo:       $content->replyTo,
+            withoutLayout: !static::$withLayout,
         );
     }
 

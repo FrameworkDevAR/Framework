@@ -25,6 +25,7 @@ class EmailMessageTest extends TestCase {
         $this->assertSame("An email of the tests", TestEmail::$description);
         $this->assertNull(TestEmail::$template);
         $this->assertFalse(TestEmail::$sendNow);
+        $this->assertTrue(TestEmail::$withLayout);
         $this->assertSame(0, TestEmail::$version);
         $this->assertSame([], TestEmail::$variables);
         $this->assertSame("An email with a template", TestTemplateEmail::$description);

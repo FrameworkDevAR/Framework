@@ -114,9 +114,10 @@ class EmailQueue extends EmailQueueSchema {
      * @param list<string>|string $sendTo
      * @param string              $subject
      * @param string              $message
-     * @param bool                $sendNow   Optional.
-     * @param int                 $dataID    Optional.
-     * @param string              $replyTo   Optional.
+     * @param bool                $sendNow       Optional.
+     * @param int                 $dataID        Optional.
+     * @param string              $replyTo       Optional.
+     * @param bool                $withoutLayout Optional.
      * @return bool
      */
     public static function addEmail(
@@ -127,6 +128,7 @@ class EmailQueue extends EmailQueueSchema {
         bool $sendNow = false,
         int $dataID = 0,
         string $replyTo = "",
+        bool $withoutLayout = false,
     ): bool {
         $sendTos = Arrays::toStrings($sendTo);
         if (count($sendTos) === 0) {
@@ -134,15 +136,16 @@ class EmailQueue extends EmailQueueSchema {
         }
 
         $emailQueueID = self::createEntity(
-            emailCode:   $emailCode,
-            sendTo:      $sendTos,
-            subject:     $subject,
-            message:     $message,
-            replyTo:     $replyTo,
-            emailResult: EmailResult::NotProcessed,
-            sendTime:    Date::now(),
-            sentTime:    Date::empty(),
-            dataID:      $dataID,
+            emailCode:     $emailCode,
+            sendTo:        $sendTos,
+            subject:       $subject,
+            message:       $message,
+            replyTo:       $replyTo,
+            withoutLayout: $withoutLayout,
+            emailResult:   EmailResult::NotProcessed,
+            sendTime:      Date::now(),
+            sentTime:      Date::empty(),
+            dataID:        $dataID,
         );
 
         if (!$sendNow) {
@@ -207,7 +210,8 @@ class EmailQueue extends EmailQueueSchema {
                 $email->subject,
                 $email->message,
                 $sendAlways,
-                replyTo: $email->replyTo,
+                withoutTemplate: $email->withoutLayout,
+                replyTo:         $email->replyTo,
             );
         }
         self::markAsSent($email->id, $emailResult);

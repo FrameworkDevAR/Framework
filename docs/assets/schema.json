@@ -404,6 +404,10 @@
                 "type": "string"
             },
             {
+                "name": "withoutLayout",
+                "type": "boolean"
+            },
+            {
                 "name": "emailResult",
                 "type": "enum"
             },
